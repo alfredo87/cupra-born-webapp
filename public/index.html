@@ -20,7 +20,7 @@ dd{margin:0;text-align:right;color:#f7f1eb}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <main>
-  <h1>CUPRA Born</h1>
+  <h1 id="vehicle-name">CUPRA Born</h1>
   <p>2022 V3 · 150 kW · 58 kWh</p>
   <section aria-labelledby="charge-label">
     <h2 id="charge-label">Battery charge</h2>
@@ -64,7 +64,12 @@ async function refresh() {
     } else {
       reported.textContent = data.reportedAt ? `TRONITY reported ${format.format(new Date(data.reportedAt))} UK time` : 'TRONITY report time unavailable';
     }
-    document.getElementById('range').parentElement.hidden = data.source === 'home-assistant';
+    show('vehicle-name', data.displayName || 'CUPRA Born');
+    for (const id of ['charging', 'plugged', 'power', 'remaining']) {
+      const value = document.getElementById(id);
+      value.hidden = data.source === 'home-assistant';
+      value.previousElementSibling.hidden = value.hidden;
+    }
     show('range', miles(data.rangeKm));
     show('odometer', miles(data.odometerKm));
     show('charging', data.charging?.replaceAll('_', ' ') ?? '—');

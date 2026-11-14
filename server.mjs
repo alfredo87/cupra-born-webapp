@@ -37,9 +37,30 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
   }
 
   async function readHomeAssistant() {
-    const data = await json(`/api/states/${bornBatteryEntity}`, {
+    const readEntity = (entityId) => json(`/api/states/${entityId}`, {
       headers: { Authorization: `Bearer ${haToken}` },
     }, haUrl.replace(/\/+$/, ''));
+
+    const [batteryResult, range, odometer, displayName] = await Promise.allSettled([
+      readEntity(bornBatteryEntity),
+      readEntity('sensor.garage_born_tronity_born_range'),
+      readEntity('sensor.garage_born_tronity_born_odometer'),
+      readEntity('sensor.garage_born_tronity_display_name'),
+    ]);
+    if (batteryResult.status === 'rejected') throw batteryResult.reason;
+    const data = batteryResult.value;
+
+    function distanceKm(result) {
+      const state = result.value?.state;
+      const distance = typeof state === 'string' && state.trim() ? nonnegative(Number(state)) : null;
+      if (distance === null) return null;
+      const unit = result.value.attributes?.unit_of_measurement;
+      if (unit === 'km') return distance;
+      if (unit === 'mi') return distance * 1.609344;
+      return null;
+    }
+
+    const name = displayName.value?.state?.trim();
     const battery = typeof data.state === 'string' && data.state.trim() ? Number(data.state) : NaN;
     if (!Number.isFinite(battery) || battery < 0 || battery > 100) {
       throw new Error('Home Assistant battery sensor unavailable');
@@ -48,6 +69,9 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
     return {
       battery,
       source: 'home-assistant',
+      rangeKm: distanceKm(range),
+      odometerKm: distanceKm(odometer),
+      displayName: name && !['unknown', 'unavailable'].includes(name.toLowerCase()) ? name : null,
       reportedAt: null,
       updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,

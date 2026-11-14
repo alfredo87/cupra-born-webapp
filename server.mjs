@@ -6,15 +6,19 @@ const base = 'https://api.tronity.tech';
 const nonnegative = (value) => Number.isFinite(value) && value >= 0 ? value : null;
 const page = readFileSync(new URL('./public/index.html', import.meta.url));
 
-export function createDashboard({ clientId, clientSecret, request = fetch, now = Date.now }) {
+const bornBatteryEntity = 'sensor.garage_born_tronity_born_level';
+
+export function createDashboard({ clientId, clientSecret, haUrl, haToken, request = fetch, now = Date.now }) {
+  const haConfigured = Boolean(haUrl && haToken);
+  const tronityConfigured = Boolean(clientId && clientSecret);
   let token;
   let tokenExpires = 0;
   let reading;
   let checked = -Infinity;
   let pending;
 
-  async function json(path, options = {}) {
-    const response = await request(base + path, {
+  async function json(path, options = {}, origin = base) {
+    const response = await request(origin + path, {
       ...options, redirect: 'error', signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) throw new Error(`${path.split('/').at(-1)}: HTTP ${response.status}`);
@@ -32,8 +36,38 @@ export function createDashboard({ clientId, clientSecret, request = fetch, now =
     tokenExpires = now() + Math.max(0, (Number(auth.expires_in) || 300) - 30) * 1000;
   }
 
+  async function readHomeAssistant() {
+    const data = await json(`/api/states/${bornBatteryEntity}`, {
+      headers: { Authorization: `Bearer ${haToken}` },
+    }, haUrl.replace(/\/+$/, ''));
+    const battery = typeof data.state === 'string' && data.state.trim() ? Number(data.state) : NaN;
+    if (!Number.isFinite(battery) || battery < 0 || battery > 100) {
+      throw new Error('Home Assistant battery sensor unavailable');
+    }
+    const updated = new Date(data.last_updated);
+    return {
+      battery,
+      source: 'home-assistant',
+      reportedAt: null,
+      updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
+      stale: false,
+    };
+  }
+
   async function refresh() {
     checked = now();
+    if (haConfigured) {
+      try {
+        reading = await readHomeAssistant();
+        return;
+      } catch (error) {
+        console.error('Home Assistant refresh failed:', error.message);
+      }
+    }
+    if (!tronityConfigured) {
+      if (reading) reading = { ...reading, stale: true };
+      return;
+    }
     try {
       if (!token || now() >= tokenExpires) await authorize();
       const options = { headers: { Authorization: `Bearer ${token}` } };
@@ -52,6 +86,7 @@ export function createDashboard({ clientId, clientSecret, request = fetch, now =
       const reported = new Date(milliseconds);
       reading = {
         battery: data.level,
+        source: 'tronity',
         rangeKm: nonnegative(data.range),
         odometerKm: nonnegative(data.odometer),
         charging: typeof data.charging === 'string' && data.charging.trim() ? data.charging.trim() : null,
@@ -91,6 +126,11 @@ export function createDashboard({ clientId, clientSecret, request = fetch, now =
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const clientId = process.env.TRONITY_CLIENT_ID?.trim();
   const clientSecret = process.env.TRONITY_CLIENT_SECRET?.trim();
-  if (!clientId || !clientSecret) throw new Error('Set TRONITY_CLIENT_ID and TRONITY_CLIENT_SECRET');
-  createDashboard({ clientId, clientSecret }).listen(8791, process.env.LISTEN_HOST || '127.0.0.1');
+  const haUrl = process.env.HA_URL?.trim();
+  const haToken = process.env.HA_TOKEN?.trim();
+  if (Boolean(haUrl) !== Boolean(haToken)) throw new Error('Set both HA_URL and HA_TOKEN');
+  if (!(haUrl && haToken) && !(clientId && clientSecret)) {
+    throw new Error('Configure Home Assistant or TRONITY credentials');
+  }
+  createDashboard({ clientId, clientSecret, haUrl, haToken }).listen(8791, process.env.LISTEN_HOST || '127.0.0.1');
 }

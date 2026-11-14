@@ -15,6 +15,7 @@ output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#e7ab
 progress{width:100%;accent-color:#e7ab88;height:1.2rem}
 button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #a47d65;background:#30241e;color:inherit;cursor:pointer}
 dl{display:grid;grid-template-columns:1fr auto;gap:.7rem 1rem;margin:1.25rem 0;color:#d3c5ba}
+dl[hidden]{display:none}
 dd{margin:0;text-align:right;color:#f7f1eb}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
@@ -50,7 +51,7 @@ const miles = (km) => Number.isFinite(km) ? number.format(Math.round(km / 1.6093
 const show = (id, value) => { document.getElementById(id).textContent = value; };
 async function refresh() {
   button.disabled = true;
-  status.textContent = 'Checking TRONITY…';
+  status.textContent = 'Checking battery…';
   try {
     const response = await fetch('api/battery', { cache: 'no-store' });
     if (!response.ok || response.redirected) throw new Error();
@@ -58,7 +59,12 @@ async function refresh() {
     charge.textContent = `${data.battery}%`;
     meter.value = data.battery;
     meter.hidden = false;
-    reported.textContent = data.reportedAt ? `Last reported ${format.format(new Date(data.reportedAt))} UK time` : 'Report time unavailable';
+    if (data.source === 'home-assistant') {
+      reported.textContent = data.updatedAt ? `Home Assistant sensor updated ${format.format(new Date(data.updatedAt))} UK time` : 'Home Assistant sensor update time unavailable';
+    } else {
+      reported.textContent = data.reportedAt ? `TRONITY reported ${format.format(new Date(data.reportedAt))} UK time` : 'TRONITY report time unavailable';
+    }
+    document.getElementById('range').parentElement.hidden = data.source === 'home-assistant';
     show('range', miles(data.rangeKm));
     show('odometer', miles(data.odometerKm));
     show('charging', data.charging?.replaceAll('_', ' ') ?? '—');

@@ -19,3 +19,13 @@ Use E-Manager in My CUPRA or the car's infotainment system to manage the chargin
 ## Run locally
 
 With Node.js 22 or later and the configured `.env`, run `node --env-file=.env server.mjs` and open `http://127.0.0.1:8791`.
+
+## Use the Home Assistant battery sensor
+
+On YunoHost, add `HA_URL` and `HA_TOKEN` to the existing private `.env`.
+Use the same Home Assistant LAN URL as Aerona and a Home Assistant access token.
+The app reads `sensor.garage_born_tronity_born_level`. Home Assistant's
+sensor update time may differ from the vehicle's report time.
+Direct TRONITY remains available when its credentials are configured and the
+Home Assistant sensor cannot be read. The direct source also exposes the
+additional telemetry it returns. Rebuild with `sudo docker compose up -d --build`.

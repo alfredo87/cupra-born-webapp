@@ -41,26 +41,43 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       headers: { Authorization: `Bearer ${haToken}` },
     }, haUrl.replace(/\/+$/, ''));
 
-    const [batteryResult, range, odometer, displayName] = await Promise.allSettled([
+    const [batteryResult, range, odometer, displayName, chargingBinary, pluggedBinary,
+      remaining, power, chargingSensor, pluggedSensor] = await Promise.allSettled([
       readEntity(bornBatteryEntity),
       readEntity('sensor.garage_born_tronity_born_range'),
       readEntity('sensor.garage_born_tronity_born_odometer'),
       readEntity('sensor.garage_born_tronity_display_name'),
+      readEntity('binary_sensor.garage_born_tronity_born_charging_binary'),
+      readEntity('binary_sensor.garage_born_tronity_born_plugged_binary'),
+      readEntity('sensor.garage_born_tronity_born_chargeremainingtime'),
+      readEntity('sensor.garage_born_tronity_born_chargerpower'),
+      readEntity('sensor.garage_born_tronity_born_charging'),
+      readEntity('sensor.garage_born_tronity_born_plugged'),
     ]);
     if (batteryResult.status === 'rejected') throw batteryResult.reason;
     const data = batteryResult.value;
 
-    function distanceKm(result) {
+    function readingIn(result, factors) {
       const state = result.value?.state;
-      const distance = typeof state === 'string' && state.trim() ? nonnegative(Number(state)) : null;
-      if (distance === null) return null;
-      const unit = result.value.attributes?.unit_of_measurement;
-      if (unit === 'km') return distance;
-      if (unit === 'mi') return distance * 1.609344;
-      return null;
+      const value = typeof state === 'string' && state.trim() ? nonnegative(Number(state)) : null;
+      const factor = factors.get(result.value?.attributes?.unit_of_measurement);
+      return value !== null && factor !== undefined ? value * factor : null;
     }
 
-    const name = displayName.value?.state?.trim();
+    function textState(result) {
+      const state = result.value?.state;
+      const text = typeof state === 'string' ? state.trim() : '';
+      return text && !['unknown', 'unavailable', 'none', 'null'].includes(text.toLowerCase()) ? text : null;
+    }
+
+    const chargingState = textState(chargingSensor);
+    const chargingFlag = textState(chargingBinary);
+    const cableStates = [textState(pluggedBinary), textState(pluggedSensor)].map(state => state?.toLowerCase());
+    const cableConnected = ['on', 'true', 'yes', 'connected', 'plugged'];
+    const cableDisconnected = ['off', 'false', 'no', 'disconnected', 'unplugged'];
+    const cableState = cableStates.find(state => cableConnected.includes(state) || cableDisconnected.includes(state));
+    const plugged = cableConnected.includes(cableState) ? true : cableDisconnected.includes(cableState) ? false : null;
+    const distanceUnits = new Map([['km', 1], ['mi', 1.609344]]);
     const battery = typeof data.state === 'string' && data.state.trim() ? Number(data.state) : NaN;
     if (!Number.isFinite(battery) || battery < 0 || battery > 100) {
       throw new Error('Home Assistant battery sensor unavailable');
@@ -69,9 +86,13 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
     return {
       battery,
       source: 'home-assistant',
-      rangeKm: distanceKm(range),
-      odometerKm: distanceKm(odometer),
-      displayName: name && !['unknown', 'unavailable'].includes(name.toLowerCase()) ? name : null,
+      rangeKm: readingIn(range, distanceUnits),
+      odometerKm: readingIn(odometer, distanceUnits),
+      displayName: textState(displayName),
+      charging: chargingFlag === 'on' ? 'Charging' : chargingFlag === 'off' ? 'Not charging' : chargingState,
+      plugged,
+      chargerPowerKw: readingIn(power, new Map([['kW', 1], ['W', 0.001]])),
+      chargeRemainingSeconds: readingIn(remaining, new Map([['s', 1], ['min', 60], ['h', 3600]])),
       reportedAt: null,
       updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,

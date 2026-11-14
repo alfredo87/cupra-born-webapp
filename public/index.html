@@ -2,21 +2,22 @@
 <html lang="en-GB">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#171717">
+<meta name="theme-color" content="#0b0f14">
 <title>CUPRA Born Battery</title>
 <style>
-:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#171717;color:#f7f1eb}
-body{margin:0;padding:clamp(1.25rem,6vw,4rem)}
+:root{color-scheme:dark;font:16px Inter,ui-sans-serif,system-ui,sans-serif;background:#0b0f14;color:#f8fafc}
+body{box-sizing:border-box;min-height:100vh;margin:0;padding:clamp(1.25rem,6vw,4rem);background:radial-gradient(circle at top left,#172554,transparent 34%),#0b0f14}
 main{max-width:32rem;margin:5vh auto}
 h1{font-size:clamp(2rem,8vw,3.25rem);margin:0}
-p{color:#d3c5ba;line-height:1.5}
-section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:#222;border:1px solid #514138;border-radius:1rem}
-output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#e7ab88}
-progress{width:100%;accent-color:#e7ab88;height:1.2rem}
-button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #a47d65;background:#30241e;color:inherit;cursor:pointer}
-dl{display:grid;grid-template-columns:1fr auto;gap:.7rem 1rem;margin:1.25rem 0;color:#d3c5ba}
+p{color:#cbd5e1;line-height:1.5}
+section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:linear-gradient(135deg,#172554,#1e293b);border:1px solid #334155;border-radius:26px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
+output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#7dd3fc}
+progress{width:100%;accent-color:#5eead4;height:1.2rem}
+button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #475569;background:#0f172a;color:inherit;cursor:pointer}
+dl{display:grid;grid-template-columns:1fr auto;gap:.7rem 1rem;margin:1.25rem 0;color:#cbd5e1}
 dl[hidden]{display:none}
-dd{margin:0;text-align:right;color:#f7f1eb}
+dd{margin:0;text-align:right;color:#f8fafc}
+button:hover:enabled{background:#0369a1;border-color:#7dd3fc}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <main>
@@ -65,11 +66,6 @@ async function refresh() {
       reported.textContent = data.reportedAt ? `TRONITY reported ${format.format(new Date(data.reportedAt))} UK time` : 'TRONITY report time unavailable';
     }
     show('vehicle-name', data.displayName || 'CUPRA Born');
-    for (const id of ['charging', 'plugged', 'power', 'remaining']) {
-      const value = document.getElementById(id);
-      value.hidden = data.source === 'home-assistant';
-      value.previousElementSibling.hidden = value.hidden;
-    }
     show('range', miles(data.rangeKm));
     show('odometer', miles(data.odometerKm));
     show('charging', data.charging?.replaceAll('_', ' ') ?? '—');

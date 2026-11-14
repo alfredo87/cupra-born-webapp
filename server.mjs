@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const base = 'https://api.tronity.tech';
+const nonnegative = (value) => Number.isFinite(value) && value >= 0 ? value : null;
 const page = readFileSync(new URL('./public/index.html', import.meta.url));
 
 export function createDashboard({ clientId, clientSecret, request = fetch, now = Date.now }) {
@@ -51,6 +52,12 @@ export function createDashboard({ clientId, clientSecret, request = fetch, now =
       const reported = new Date(milliseconds);
       reading = {
         battery: data.level,
+        rangeKm: nonnegative(data.range),
+        odometerKm: nonnegative(data.odometer),
+        charging: typeof data.charging === 'string' && data.charging.trim() ? data.charging.trim() : null,
+        plugged: typeof data.plugged === 'boolean' ? data.plugged : null,
+        chargerPowerKw: nonnegative(data.chargerPower),
+        chargeRemainingSeconds: nonnegative(data.chargeRemainingTime),
         reportedAt: timestamp > 0 && Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
         stale: false,
       };

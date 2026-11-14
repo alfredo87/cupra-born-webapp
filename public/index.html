@@ -14,6 +14,8 @@ section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:#222;border:1px
 output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#e7ab88}
 progress{width:100%;accent-color:#e7ab88;height:1.2rem}
 button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #a47d65;background:#30241e;color:inherit;cursor:pointer}
+dl{display:grid;grid-template-columns:1fr auto;gap:.7rem 1rem;margin:1.25rem 0;color:#d3c5ba}
+dd{margin:0;text-align:right;color:#f7f1eb}
 button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <main>
@@ -24,6 +26,14 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <output id="charge" aria-live="polite">—</output>
     <progress id="meter" max="100" aria-label="Battery charge" hidden></progress>
     <p id="reported"></p>
+    <dl>
+      <dt>Estimated range</dt><dd id="range">—</dd>
+      <dt>Odometer</dt><dd id="odometer">—</dd>
+      <dt>Charging status</dt><dd id="charging">—</dd>
+      <dt>Charge cable</dt><dd id="plugged">—</dd>
+      <dt>Charging power</dt><dd id="power">—</dd>
+      <dt>Time remaining</dt><dd id="remaining">—</dd>
+    </dl>
     <p id="status" role="status"></p>
     <button id="refresh" type="button">Refresh reading</button>
   </section>
@@ -35,6 +45,9 @@ const reported = document.getElementById('reported');
 const status = document.getElementById('status');
 const button = document.getElementById('refresh');
 const format = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
+const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
+const miles = (km) => Number.isFinite(km) ? number.format(Math.round(km / 1.609344)) + ' mi' : '—';
+const show = (id, value) => { document.getElementById(id).textContent = value; };
 async function refresh() {
   button.disabled = true;
   status.textContent = 'Checking TRONITY…';
@@ -46,6 +59,12 @@ async function refresh() {
     meter.value = data.battery;
     meter.hidden = false;
     reported.textContent = data.reportedAt ? `Last reported ${format.format(new Date(data.reportedAt))} UK time` : 'Report time unavailable';
+    show('range', miles(data.rangeKm));
+    show('odometer', miles(data.odometerKm));
+    show('charging', data.charging?.replaceAll('_', ' ') ?? '—');
+    show('plugged', data.plugged == null ? '—' : data.plugged ? 'Connected' : 'Disconnected');
+    show('power', Number.isFinite(data.chargerPowerKw) ? number.format(data.chargerPowerKw) + ' kW' : '—');
+    show('remaining', Number.isFinite(data.chargeRemainingSeconds) ? Math.ceil(data.chargeRemainingSeconds / 60) + ' min' : '—');
     status.textContent = data.stale ? 'Could not refresh. Showing the last available reading.' : '';
   } catch {
     status.textContent = 'Could not refresh the battery reading. Try again in a minute.';

@@ -1,6 +1,6 @@
 # CUPRA Born web app
 
-A read-only dashboard for a 2022 CUPRA Born V3. It shows the last battery percentage reported by TRONITY and when TRONITY recorded it. The backend caches responses for one minute. A failed refresh retains the previous reading with a status message.
+A read-only dashboard for a 2022 CUPRA Born V3. It shows the last battery percentage reported by TRONITY and when TRONITY recorded it. Range, odometer, charging status, plug status, charging power and remaining time appear when supplied by TRONITY. A dash means the API did not provide the reading. The backend caches responses for one minute. A failed refresh retains the previous reading with a status message.
 
 ## Run on YunoHost
 
@@ -11,6 +11,10 @@ A read-only dashboard for a 2022 CUPRA Born V3. It shows the last battery percen
 5. In a private Safari window, verify that both the dashboard and `/api/battery` require YunoHost sign-in. Sign in and compare the displayed charge and report time with TRONITY.
 
 The host port is bound to loopback. The YunoHost proxy provides authentication for the dashboard and its API. Keep the server's `.env` private.
+
+## Charging settings
+
+Use E-Manager in My CUPRA or the car's infotainment system to manage the charging target and charging routines. The dashboard uses the TRONITY read API. TRONITY documents start and stop commands, but support and write permission for this Born have yet to be verified. Its published API does not document setting a charge target or editing CUPRA departure schedules.
 
 ## Run locally
 

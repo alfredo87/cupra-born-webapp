@@ -83,6 +83,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       throw new Error('Home Assistant battery sensor unavailable');
     }
     const updated = new Date(data.last_updated);
+    const reported = new Date(data.last_reported);
     return {
       battery,
       source: 'home-assistant',
@@ -93,7 +94,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       plugged,
       chargerPowerKw: readingIn(power, new Map([['kW', 1], ['W', 0.001]])),
       chargeRemainingSeconds: readingIn(remaining, new Map([['s', 1], ['min', 60], ['h', 3600]])),
-      reportedAt: null,
+      reportedAt: typeof data.last_reported === 'string' && Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
       updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,
     };

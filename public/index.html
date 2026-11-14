@@ -82,11 +82,12 @@ async function refresh() {
     const data = await response.json();
     charge.textContent = `${data.battery}%`;
     meter.style.setProperty('--charge-angle', (data.battery * 3.6) + 'deg');
-    if (data.source === 'home-assistant') {
-      reported.textContent = data.updatedAt ? `Home Assistant sensor updated ${format.format(new Date(data.updatedAt))} UK time` : 'Home Assistant sensor update time unavailable';
-    } else {
-      reported.textContent = data.reportedAt ? `TRONITY reported ${format.format(new Date(data.reportedAt))} UK time` : 'TRONITY report time unavailable';
-    }
+    reported.textContent = data.reportedAt
+      ? `Time last reported: ${format.format(new Date(data.reportedAt))} UK time`
+      : 'Time last reported: unavailable';
+    reported.title = data.source === 'home-assistant'
+      ? 'Time Home Assistant last received the battery sensor reading'
+      : 'Report time supplied by TRONITY';
     show('vehicle-name', data.displayName || 'CUPRA Born');
     show('range', miles(data.rangeKm));
     show('odometer', miles(data.odometerKm));

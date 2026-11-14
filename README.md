@@ -25,7 +25,7 @@ With Node.js 22 or later and the configured `.env`, run `node --env-file=.env se
 On YunoHost, add `HA_URL` and `HA_TOKEN` to the existing private `.env`.
 Use the same Home Assistant LAN URL as Aerona and a Home Assistant access token.
 The app reads the Born battery, range, odometer, display name, charging status, cable status, charging power and time remaining entities. Home Assistant's
-sensor update time may differ from the vehicle's report time.
+last reported time may differ from the vehicle's report time.
 Direct TRONITY remains available when its credentials are configured and the
 Home Assistant sensor cannot be read. The direct source also exposes the
 additional telemetry it returns. Rebuild with `sudo docker compose up -d --build`.

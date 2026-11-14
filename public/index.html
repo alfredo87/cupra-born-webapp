@@ -8,6 +8,7 @@
 :root{color-scheme:dark;font:16px Inter,ui-sans-serif,system-ui,sans-serif;background:#0b0f14;color:#f8fafc}
 body{box-sizing:border-box;min-height:100vh;margin:0;padding:clamp(1.25rem,6vw,4rem);background:radial-gradient(circle at top left,#172554,transparent 34%),#0b0f14}
 main{max-width:32rem;margin:5vh auto}
+.vehicle-photo{display:block;width:100%;height:auto;margin:.75rem auto 0}
 h1{font-size:clamp(2rem,8vw,3.25rem);margin:0}
 p{color:#cbd5e1;line-height:1.5}
 section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:linear-gradient(135deg,#172554,#1e293b);border:1px solid #334155;border-radius:26px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
@@ -43,6 +44,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 <main>
   <h1 id="vehicle-name">CUPRA Born</h1>
   <p>2022 V3 · 150 kW · 58 kWh</p>
+  <img class="vehicle-photo" src="cupra-born.webp" width="1100" height="491" alt="Side view of your blue CUPRA Born">
   <section aria-labelledby="charge-label">
     <div id="meter" class="battery-dial">
       <div class="battery-face">

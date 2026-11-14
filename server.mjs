@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const base = 'https://api.tronity.tech';
 const nonnegative = (value) => Number.isFinite(value) && value >= 0 ? value : null;
+const vehiclePhoto = readFileSync(new URL('./public/cupra-born.webp', import.meta.url));
 const page = readFileSync(new URL('./public/index.html', import.meta.url));
 
 const bornBatteryEntity = 'sensor.garage_born_tronity_born_level';
@@ -182,6 +183,8 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       await pending;
       res.writeHead(reading ? 200 : 503, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(reading ?? { error: 'Battery reading unavailable. Try again in a minute.' }));
+    } else if (req.url === '/cupra-born.webp') {
+      res.writeHead(200, { 'Content-Type': 'image/webp' }).end(vehiclePhoto);
     } else if (req.url === '/' || req.url === '/index.html') {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
     } else {

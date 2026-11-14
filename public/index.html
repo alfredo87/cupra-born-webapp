@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171717">
+<title>CUPRA Born Battery</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#171717;color:#f7f1eb}
+body{margin:0;padding:clamp(1.25rem,6vw,4rem)}
+main{max-width:32rem;margin:5vh auto}
+h1{font-size:clamp(2rem,8vw,3.25rem);margin:0}
+p{color:#d3c5ba;line-height:1.5}
+section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:#222;border:1px solid #514138;border-radius:1rem}
+output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#e7ab88}
+progress{width:100%;accent-color:#e7ab88;height:1.2rem}
+button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #a47d65;background:#30241e;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+<main>
+  <h1>CUPRA Born</h1>
+  <p>2022 V3 · 150 kW · 58 kWh</p>
+  <section aria-labelledby="charge-label">
+    <h2 id="charge-label">Battery charge</h2>
+    <output id="charge" aria-live="polite">—</output>
+    <progress id="meter" max="100" aria-label="Battery charge" hidden></progress>
+    <p id="reported"></p>
+    <p id="status" role="status"></p>
+    <button id="refresh" type="button">Refresh reading</button>
+  </section>
+</main>
+<script>
+const charge = document.getElementById('charge');
+const meter = document.getElementById('meter');
+const reported = document.getElementById('reported');
+const status = document.getElementById('status');
+const button = document.getElementById('refresh');
+const format = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
+async function refresh() {
+  button.disabled = true;
+  status.textContent = 'Checking TRONITY…';
+  try {
+    const response = await fetch('api/battery', { cache: 'no-store' });
+    if (!response.ok || response.redirected) throw new Error();
+    const data = await response.json();
+    charge.textContent = `${data.battery}%`;
+    meter.value = data.battery;
+    meter.hidden = false;
+    reported.textContent = data.reportedAt ? `Last reported ${format.format(new Date(data.reportedAt))} UK time` : 'Report time unavailable';
+    status.textContent = data.stale ? 'Could not refresh. Showing the last available reading.' : '';
+  } catch {
+    status.textContent = 'Could not refresh the battery reading. Try again in a minute.';
+  } finally {
+    button.disabled = false;
+  }
+}
+button.addEventListener('click', refresh);
+refresh();
+setInterval(() => { if (!document.hidden && !button.disabled) refresh(); }, 60000);
+</script>
+</html>

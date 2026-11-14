@@ -1,0 +1,89 @@
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const base = 'https://api.tronity.tech';
+const page = readFileSync(new URL('./public/index.html', import.meta.url));
+
+export function createDashboard({ clientId, clientSecret, request = fetch, now = Date.now }) {
+  let token;
+  let tokenExpires = 0;
+  let reading;
+  let checked = -Infinity;
+  let pending;
+
+  async function json(path, options = {}) {
+    const response = await request(base + path, {
+      ...options, redirect: 'error', signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw new Error(`${path.split('/').at(-1)}: HTTP ${response.status}`);
+    return response.json();
+  }
+
+  async function authorize() {
+    const auth = await json('/oauth/authentication', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grant_type: 'app', client_id: clientId, client_secret: clientSecret }),
+    });
+    if (!auth.access_token) throw new Error('TRONITY did not issue a token');
+    token = auth.access_token;
+    tokenExpires = now() + Math.max(0, (Number(auth.expires_in) || 300) - 30) * 1000;
+  }
+
+  async function refresh() {
+    checked = now();
+    try {
+      if (!token || now() >= tokenExpires) await authorize();
+      const options = { headers: { Authorization: `Bearer ${token}` } };
+      const payload = await json('/v1/vehicles', options);
+      const vehicles = Array.isArray(payload) ? payload : payload.data;
+      if (vehicles?.length !== 1 || vehicles[0]?.id == null || Number(payload.total) > 1) {
+        throw new Error('The TRONITY Extension must have exactly one assigned vehicle');
+      }
+      const id = encodeURIComponent(vehicles[0].id);
+      const data = await json(`/v1/vehicles/${id}/bulk`, options);
+      if (!Number.isFinite(data.level) || data.level < 0 || data.level > 100) {
+        throw new Error('TRONITY returned no valid battery percentage');
+      }
+      const timestamp = Number(data.timestamp);
+      const milliseconds = timestamp < 1e11 ? timestamp * 1000 : timestamp;
+      const reported = new Date(milliseconds);
+      reading = {
+        battery: data.level,
+        reportedAt: timestamp > 0 && Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
+        stale: false,
+      };
+    } catch (error) {
+      token = undefined;
+      console.error('TRONITY refresh failed:', error.message);
+      if (reading) reading = { ...reading, stale: true };
+    }
+  }
+
+  return createServer(async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (req.method !== 'GET') {
+      res.writeHead(405, { Allow: 'GET' }).end();
+    } else if (req.url === '/api/battery') {
+      if (!pending && now() - checked >= 60000) {
+        pending = refresh().finally(() => { pending = undefined; });
+      }
+      await pending;
+      res.writeHead(reading ? 200 : 503, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(reading ?? { error: 'Battery reading unavailable. Try again in a minute.' }));
+    } else if (req.url === '/' || req.url === '/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(page);
+    } else {
+      res.writeHead(404).end();
+    }
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const clientId = process.env.TRONITY_CLIENT_ID?.trim();
+  const clientSecret = process.env.TRONITY_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) throw new Error('Set TRONITY_CLIENT_ID and TRONITY_CLIENT_SECRET');
+  createDashboard({ clientId, clientSecret }).listen(8791, process.env.LISTEN_HOST || '127.0.0.1');
+}

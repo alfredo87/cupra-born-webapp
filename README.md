@@ -1,0 +1,17 @@
+# CUPRA Born web app
+
+A read-only dashboard for a 2022 CUPRA Born V3. It shows the last battery percentage reported by TRONITY and when TRONITY recorded it. The backend caches responses for one minute. A failed refresh retains the previous reading with a status message.
+
+## Run on YunoHost
+
+1. Clone the GitHub repository on the server into a new directory. For a private repository, use a GitHub deploy key with read access or transfer the checkout over SSH.
+2. From that directory, run `umask 077` and `cp -n .env.example .env`. Edit `.env` with the Client ID and Client Secret from TRONITY Extension. The extension should have exactly one assigned vehicle. Check `chmod 600 .env`.
+3. Run `docker compose up -d --build` and verify with `curl -fsS http://127.0.0.1:8791/api/battery`.
+4. Add a dedicated domain such as `cupra.liquorstane.eu` to YunoHost and configure DNS and HTTPS. Install the YunoHost **Redirect** app in reverse proxy mode at the domain root, pointing to `http://127.0.0.1:8791`. Remove **Visitors** from the app permission and grant access to the intended YunoHost users.
+5. In a private Safari window, verify that both the dashboard and `/api/battery` require YunoHost sign-in. Sign in and compare the displayed charge and report time with TRONITY.
+
+The host port is bound to loopback. The YunoHost proxy provides authentication for the dashboard and its API. Keep the server's `.env` private.
+
+## Run locally
+
+With Node.js 22 or later and the configured `.env`, run `node --env-file=.env server.mjs` and open `http://127.0.0.1:8791`.

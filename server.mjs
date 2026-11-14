@@ -17,12 +17,27 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
   let checked = -Infinity;
   let pending;
 
-  async function json(path, options = {}, origin = base) {
+  async function fetchResponse(path, options = {}, origin = base) {
     const response = await request(origin + path, {
       ...options, redirect: 'error', signal: AbortSignal.timeout(12000),
     });
     if (!response.ok) throw new Error(`${path.split('/').at(-1)}: HTTP ${response.status}`);
-    return response.json();
+    return response;
+  }
+
+  async function json(path, options, origin) {
+    return (await fetchResponse(path, options, origin)).json();
+  }
+
+  async function readHomeAssistantReportTime(origin, authorization) {
+    const response = await fetchResponse('/api/template', {
+      method: 'POST',
+      headers: { Authorization: authorization, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        template: `{{ states.${bornBatteryEntity}.last_reported.isoformat() }}`,
+      }),
+    }, origin);
+    return (await response.text()).trim();
   }
 
   async function authorize() {
@@ -37,12 +52,14 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
   }
 
   async function readHomeAssistant() {
+    const origin = haUrl.replace(/\/+$/, '');
+    const authorization = `Bearer ${haToken}`;
     const readEntity = (entityId) => json(`/api/states/${entityId}`, {
-      headers: { Authorization: `Bearer ${haToken}` },
-    }, haUrl.replace(/\/+$/, ''));
+      headers: { Authorization: authorization },
+    }, origin);
 
     const [batteryResult, range, odometer, displayName, chargingBinary, pluggedBinary,
-      remaining, power, chargingSensor, pluggedSensor] = await Promise.allSettled([
+      remaining, power, chargingSensor, pluggedSensor, reportTime] = await Promise.allSettled([
       readEntity(bornBatteryEntity),
       readEntity('sensor.garage_born_tronity_born_range'),
       readEntity('sensor.garage_born_tronity_born_odometer'),
@@ -53,6 +70,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       readEntity('sensor.garage_born_tronity_born_chargerpower'),
       readEntity('sensor.garage_born_tronity_born_charging'),
       readEntity('sensor.garage_born_tronity_born_plugged'),
+      readHomeAssistantReportTime(origin, authorization),
     ]);
     if (batteryResult.status === 'rejected') throw batteryResult.reason;
     const data = batteryResult.value;
@@ -83,7 +101,10 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       throw new Error('Home Assistant battery sensor unavailable');
     }
     const updated = new Date(data.last_updated);
-    const reported = new Date(data.last_reported);
+    const reported = new Date(reportTime.value ?? '');
+    if (reportTime.status === 'rejected') {
+      console.error('Home Assistant live report time unavailable:', reportTime.reason.message);
+    }
     return {
       battery,
       source: 'home-assistant',
@@ -94,7 +115,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       plugged,
       chargerPowerKw: readingIn(power, new Map([['kW', 1], ['W', 0.001]])),
       chargeRemainingSeconds: readingIn(remaining, new Map([['s', 1], ['min', 60], ['h', 3600]])),
-      reportedAt: typeof data.last_reported === 'string' && Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
+      reportedAt: Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
       updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,
     };

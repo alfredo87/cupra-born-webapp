@@ -29,3 +29,5 @@ last reported time may differ from the vehicle's report time.
 Direct TRONITY remains available when its credentials are configured and the
 Home Assistant sensor cannot be read. The direct source also exposes the
 additional telemetry it returns. Rebuild with `sudo docker compose up -d --build`.
+
+The displayed report time comes from a fixed, read-only Home Assistant template rendered via `/api/template`. The endpoint requires an administrator token. If unavailable, the dashboard still shows battery and telemetry with the report time marked unavailable.

@@ -12,7 +12,27 @@ h1{font-size:clamp(2rem,8vw,3.25rem);margin:0}
 p{color:#cbd5e1;line-height:1.5}
 section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:linear-gradient(135deg,#172554,#1e293b);border:1px solid #334155;border-radius:26px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
 output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#7dd3fc}
-progress{width:100%;accent-color:#5eead4;height:1.2rem}
+.battery-dial {
+  --charge-angle: 0deg;
+  width: min(100%, 15rem);
+  aspect-ratio: 1;
+  margin: 0 auto 1.25rem;
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: conic-gradient(#5eead4 var(--charge-angle), #123d46 var(--charge-angle));
+  box-shadow: 0 0 28px rgba(45, 212, 191, .2);
+}
+.battery-face {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  border-radius: 50%;
+  text-align: center;
+  background: radial-gradient(circle at 32% 26%, #0f766e, #164e63 62%, #0f172a);
+}
+.battery-face h2 { margin: 0; font-size: 1rem; }
+.battery-face output { color: #f8fafc; font-size: clamp(2.25rem, 11vw, 3.75rem); }
 button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #475569;background:#0f172a;color:inherit;cursor:pointer}
 dl{display:grid;grid-template-columns:1fr auto;gap:.7rem 1rem;margin:1.25rem 0;color:#cbd5e1}
 dl[hidden]{display:none}
@@ -24,9 +44,12 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <h1 id="vehicle-name">CUPRA Born</h1>
   <p>2022 V3 · 150 kW · 58 kWh</p>
   <section aria-labelledby="charge-label">
-    <h2 id="charge-label">Battery charge</h2>
-    <output id="charge" aria-live="polite">—</output>
-    <progress id="meter" max="100" aria-label="Battery charge" hidden></progress>
+    <div id="meter" class="battery-dial">
+      <div class="battery-face">
+        <h2 id="charge-label">Battery charge</h2>
+        <output id="charge" aria-live="polite">—</output>
+      </div>
+    </div>
     <p id="reported"></p>
     <dl>
       <dt>Estimated range</dt><dd id="range">—</dd>
@@ -58,8 +81,7 @@ async function refresh() {
     if (!response.ok || response.redirected) throw new Error();
     const data = await response.json();
     charge.textContent = `${data.battery}%`;
-    meter.value = data.battery;
-    meter.hidden = false;
+    meter.style.setProperty('--charge-angle', (data.battery * 3.6) + 'deg');
     if (data.source === 'home-assistant') {
       reported.textContent = data.updatedAt ? `Home Assistant sensor updated ${format.format(new Date(data.updatedAt))} UK time` : 'Home Assistant sensor update time unavailable';
     } else {

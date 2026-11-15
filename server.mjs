@@ -60,7 +60,8 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
     }, origin);
 
     const [batteryResult, range, odometer, displayName, chargingBinary, pluggedBinary,
-      remaining, power, chargingSensor, pluggedSensor, reportTime] = await Promise.allSettled([
+      remaining, power, chargingSensor, pluggedSensor, reportTime,
+      vwBattery, vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget] = await Promise.allSettled([
       readEntity(bornBatteryEntity),
       readEntity('sensor.garage_born_tronity_born_range'),
       readEntity('sensor.garage_born_tronity_born_odometer'),
@@ -72,9 +73,14 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       readEntity('sensor.garage_born_tronity_born_charging'),
       readEntity('sensor.garage_born_tronity_born_plugged'),
       readHomeAssistantReportTime(origin, authorization),
+      readEntity('sensor.garage_cupra_024092_battery_level'),
+      readEntity('sensor.garage_cupra_024092_electric_range'),
+      readEntity('sensor.garage_cupra_024092_odometer'),
+      readEntity('sensor.garage_cupra_024092_charging_status'),
+      readEntity('binary_sensor.garage_cupra_024092_charging_cable_connected'),
+      readEntity('sensor.garage_cupra_024092_charging_power'),
+      readEntity('sensor.garage_cupra_024092_charge_target'),
     ]);
-    if (batteryResult.status === 'rejected') throw batteryResult.reason;
-    const data = batteryResult.value;
 
     function readingIn(result, factors) {
       const state = result.value?.state;
@@ -91,30 +97,39 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
 
     const chargingState = textState(chargingSensor);
     const chargingFlag = textState(chargingBinary);
-    const cableStates = [textState(pluggedBinary), textState(pluggedSensor)].map(state => state?.toLowerCase());
+    const cableStates = [textState(vwCable), textState(pluggedBinary), textState(pluggedSensor)].map(state => state?.toLowerCase());
     const cableConnected = ['on', 'true', 'yes', 'connected', 'plugged'];
     const cableDisconnected = ['off', 'false', 'no', 'disconnected', 'unplugged'];
     const cableState = cableStates.find(state => cableConnected.includes(state) || cableDisconnected.includes(state));
     const plugged = cableConnected.includes(cableState) ? true : cableDisconnected.includes(cableState) ? false : null;
     const distanceUnits = new Map([['km', 1], ['mi', 1.609344]]);
-    const battery = typeof data.state === 'string' && data.state.trim() ? Number(data.state) : NaN;
+    const percent = new Map([['%', 1]]);
+    const powerUnits = new Map([['kW', 1], ['W', 0.001]]);
+    const vwLevel = readingIn(vwBattery, percent);
+    const useVw = vwLevel !== null && vwLevel <= 100;
+    const data = (useVw ? vwBattery : batteryResult).value ?? {};
+    const battery = useVw ? vwLevel : Number(textState(batteryResult) ?? NaN);
+    const vwChargeTarget = readingIn(vwTarget, percent);
     if (!Number.isFinite(battery) || battery < 0 || battery > 100) {
       throw new Error('Home Assistant battery sensor unavailable');
     }
     const updated = new Date(data.last_updated);
-    const reported = new Date(reportTime.value ?? '');
+    const reported = new Date((useVw ? data.last_changed : reportTime.value) ?? '');
     if (reportTime.status === 'rejected') {
       console.error('Home Assistant live report time unavailable:', reportTime.reason.message);
     }
     return {
       battery,
       source: 'home-assistant',
-      rangeKm: readingIn(range, distanceUnits),
-      odometerKm: readingIn(odometer, distanceUnits),
+      batteryProvider: useVw ? 'vw-group-connect' : 'tronity',
+      chargeTarget: vwChargeTarget !== null && vwChargeTarget <= 100 ? vwChargeTarget : null,
+      rangeKm: readingIn(vwRange, distanceUnits) ?? readingIn(range, distanceUnits),
+      odometerKm: readingIn(vwOdometer, distanceUnits) ?? readingIn(odometer, distanceUnits),
       displayName: textState(displayName),
-      charging: chargingFlag === 'on' ? 'Charging' : chargingFlag === 'off' ? 'Not charging' : chargingState,
+      charging: textState(vwCharging)?.toLowerCase() ??
+        (chargingFlag === 'on' ? 'Charging' : chargingFlag === 'off' ? 'Not charging' : chargingState),
       plugged,
-      chargerPowerKw: readingIn(power, new Map([['kW', 1], ['W', 0.001]])),
+      chargerPowerKw: readingIn(vwPower, powerUnits) ?? readingIn(power, powerUnits),
       chargeRemainingSeconds: readingIn(remaining, new Map([['s', 1], ['min', 60], ['h', 3600]])),
       reportedAt: Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
       updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,

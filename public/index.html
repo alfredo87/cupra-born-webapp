@@ -58,6 +58,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
       <dt>Odometer</dt><dd id="odometer">—</dd>
       <dt>Charging status</dt><dd id="charging">—</dd>
       <dt>Charge cable</dt><dd id="plugged">—</dd>
+      <dt>Charge target</dt><dd id="target">—</dd>
       <dt>Charging power</dt><dd id="power">—</dd>
       <dt>Time remaining</dt><dd id="remaining">—</dd>
     </dl>
@@ -84,10 +85,15 @@ async function refresh() {
     const data = await response.json();
     charge.textContent = `${data.battery}%`;
     meter.style.setProperty('--charge-angle', (data.battery * 3.6) + 'deg');
+    const timeLabel = data.batteryProvider === 'vw-group-connect'
+      ? 'Battery last changed in Home Assistant'
+      : 'Time last reported';
     reported.textContent = data.reportedAt
-      ? `Time last reported: ${format.format(new Date(data.reportedAt))} UK time`
-      : 'Time last reported: unavailable';
-    reported.title = data.source === 'home-assistant'
+      ? `${timeLabel}: ${format.format(new Date(data.reportedAt))} UK time`
+      : timeLabel + ': unavailable';
+    reported.title = data.batteryProvider === 'vw-group-connect'
+      ? 'Battery value from VW Group Connect'
+      : data.source === 'home-assistant'
       ? 'Time Home Assistant last received the battery sensor reading'
       : 'Report time supplied by TRONITY';
     show('vehicle-name', data.displayName || 'CUPRA Born');
@@ -95,6 +101,7 @@ async function refresh() {
     show('odometer', miles(data.odometerKm));
     show('charging', data.charging?.replaceAll('_', ' ') ?? '—');
     show('plugged', data.plugged == null ? '—' : data.plugged ? 'Connected' : 'Disconnected');
+    show('target', Number.isFinite(data.chargeTarget) ? data.chargeTarget + '%' : '—');
     show('power', Number.isFinite(data.chargerPowerKw) ? number.format(data.chargerPowerKw) + ' kW' : '—');
     show('remaining', Number.isFinite(data.chargeRemainingSeconds) ? Math.ceil(data.chargeRemainingSeconds / 60) + ' min' : '—');
     status.textContent = data.stale ? 'Could not refresh. Showing the last available reading.' : '';

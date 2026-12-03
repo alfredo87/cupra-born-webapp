@@ -166,7 +166,7 @@ async function refresh() {
       ? 'Battery value from VW Group Connect'
       : data.source === 'home-assistant'
       ? 'Time Home Assistant last received the battery sensor reading'
-      : 'Report time supplied by TRONITY';
+      : 'Reading time unavailable';
     show('vehicle-name', data.displayName || 'CUPRA Born');
     show('range', miles(data.rangeKm));
     show('odometer', miles(data.odometerKm));

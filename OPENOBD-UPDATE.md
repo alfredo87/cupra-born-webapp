@@ -2,13 +2,13 @@
 
 Adds a separate OpenOBD panel with charge, HV battery temperature, HV voltage and measurement time.
 Uses the existing HA_URL and HA_TOKEN; no new credentials are needed.
-The VW/TRONITY main battery gauge and vehicle status panel are retained.
+The VW portal main battery gauge and vehicle status panel are retained.
 Unknown/missing OpenOBD entities show Unknown. No numerical defaults or coolant readings are used.
 OpenOBD values are accepted only with matching per-sensor measured_at and measured-at entity timestamps.
 The panel marks readings old after five minutes; the browser updates this label every 15 seconds.
 HA data refresh remains once per minute. HA's reading-recent flag can also mark readings old.
 The panel shows last measurements, not continuous monitoring while the phone is disconnected.
-OpenOBD-only readings can display even if neither VW nor TRONITY battery is available.
+OpenOBD-only readings can display even if the VW battery reading is unavailable.
 
 Required HA entities:
 - sensor.born_openobd_charge (%)

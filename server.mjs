@@ -2,23 +2,17 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const base = 'https://api.tronity.tech';
 const nonnegative = (value) => Number.isFinite(value) && value >= 0 ? value : null;
 const vehiclePhoto = readFileSync(new URL('./public/cupra-born.webp', import.meta.url));
 const page = readFileSync(new URL('./public/index.html', import.meta.url));
 
-const bornBatteryEntity = 'sensor.garage_born_tronity_born_level';
-
-export function createDashboard({ clientId, clientSecret, haUrl, haToken, request = fetch, now = Date.now }) {
-  const haConfigured = Boolean(haUrl && haToken);
-  const tronityConfigured = Boolean(clientId && clientSecret);
-  let token;
-  let tokenExpires = 0;
+export function createDashboard({ haUrl, haToken, request = fetch, now = Date.now }) {
+  if (!haUrl || !haToken) throw new Error('Set both HA_URL and HA_TOKEN');
   let reading;
   let checked = -Infinity;
   let pending;
 
-  async function fetchResponse(path, options = {}, origin = base) {
+  async function fetchResponse(path, options = {}, origin) {
     const response = await request(origin + path, {
       ...options, redirect: 'error', signal: AbortSignal.timeout(12000),
     });
@@ -28,28 +22,6 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
 
   async function json(path, options, origin) {
     return (await fetchResponse(path, options, origin)).json();
-  }
-
-  async function readHomeAssistantReportTime(origin, authorization) {
-    const response = await fetchResponse('/api/template', {
-      method: 'POST',
-      headers: { Authorization: authorization, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        template: `{{ states.${bornBatteryEntity}.last_reported.isoformat() }}`,
-      }),
-    }, origin);
-    return (await response.text()).trim();
-  }
-
-  async function authorize() {
-    const auth = await json('/oauth/authentication', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ grant_type: 'app', client_id: clientId, client_secret: clientSecret }),
-    });
-    if (!auth.access_token) throw new Error('TRONITY did not issue a token');
-    token = auth.access_token;
-    tokenExpires = now() + Math.max(0, (Number(auth.expires_in) || 300) - 30) * 1000;
   }
 
   async function readHomeAssistant() {
@@ -66,20 +38,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       'sensor.born_openobd_measured_at',
       'binary_sensor.born_openobd_reading_recent',
     ].map(readEntity));
-    const [batteryResult, range, odometer, displayName, chargingBinary, pluggedBinary,
-      remaining, power, chargingSensor, pluggedSensor, reportTime,
-      vwBattery, vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget, ...vehicleResults] = await Promise.allSettled([
-      readEntity(bornBatteryEntity),
-      readEntity('sensor.garage_born_tronity_born_range'),
-      readEntity('sensor.garage_born_tronity_born_odometer'),
-      readEntity('sensor.garage_born_tronity_display_name'),
-      readEntity('binary_sensor.garage_born_tronity_born_charging_binary'),
-      readEntity('binary_sensor.garage_born_tronity_born_plugged_binary'),
-      readEntity('sensor.garage_born_tronity_born_chargeremainingtime'),
-      readEntity('sensor.garage_born_tronity_born_chargerpower'),
-      readEntity('sensor.garage_born_tronity_born_charging'),
-      readEntity('sensor.garage_born_tronity_born_plugged'),
-      readHomeAssistantReportTime(origin, authorization),
+    const [vwBattery, vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget, ...vehicleResults] = await Promise.allSettled([
       readEntity('sensor.garage_cupra_024092_battery_level'),
       readEntity('sensor.garage_cupra_024092_electric_range'),
       readEntity('sensor.garage_cupra_024092_odometer'),
@@ -154,9 +113,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
         textState(obdResults[4]) !== 'off',
     };
 
-    const chargingState = textState(chargingSensor);
-    const chargingFlag = textState(chargingBinary);
-    const cableStates = [textState(vwCable), textState(pluggedBinary), textState(pluggedSensor)].map(state => state?.toLowerCase());
+    const cableStates = [textState(vwCable)].map(state => state?.toLowerCase());
     const cableConnected = ['on', 'true', 'yes', 'connected', 'plugged'];
     const cableDisconnected = ['off', 'false', 'no', 'disconnected', 'unplugged'];
     const cableState = cableStates.find(state => cableConnected.includes(state) || cableDisconnected.includes(state));
@@ -166,33 +123,29 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
     const powerUnits = new Map([['kW', 1], ['W', 0.001]]);
     const vwLevel = readingIn(vwBattery, percent);
     const useVw = vwLevel !== null && vwLevel <= 100;
-    const data = (useVw ? vwBattery : batteryResult).value ?? {};
-    const rawBattery = useVw ? vwLevel : Number(textState(batteryResult) ?? NaN);
+    const data = vwBattery.value ?? {};
+    const rawBattery = useVw ? vwLevel : NaN;
     const battery = Number.isFinite(rawBattery) && rawBattery >= 0 && rawBattery <= 100 ? rawBattery : null;
     const vwChargeTarget = readingIn(vwTarget, percent);
     if (battery === null && ![openObd.charge, openObd.batteryTemperatureC, openObd.hvVoltage].some(Number.isFinite)) {
       throw new Error('Home Assistant battery sensor unavailable');
     }
     const updated = new Date(data.last_updated);
-    const reported = new Date((useVw ? data.last_changed : reportTime.value) ?? '');
-    if (reportTime.status === 'rejected') {
-      console.error('Home Assistant live report time unavailable:', reportTime.reason.message);
-    }
+    const reported = new Date(data.last_changed ?? '');
     return {
       battery,
       source: 'home-assistant',
-      batteryProvider: battery === null ? null : useVw ? 'vw-group-connect' : 'tronity',
+      batteryProvider: battery === null ? null : 'vw-group-connect',
       openObd,
       vehicleStatus,
       chargeTarget: vwChargeTarget !== null && vwChargeTarget <= 100 ? vwChargeTarget : null,
-      rangeKm: readingIn(vwRange, distanceUnits) ?? readingIn(range, distanceUnits),
-      odometerKm: readingIn(vwOdometer, distanceUnits) ?? readingIn(odometer, distanceUnits),
-      displayName: textState(displayName),
-      charging: textState(vwCharging)?.toLowerCase() ??
-        (chargingFlag === 'on' ? 'Charging' : chargingFlag === 'off' ? 'Not charging' : chargingState),
+      rangeKm: readingIn(vwRange, distanceUnits),
+      odometerKm: readingIn(vwOdometer, distanceUnits),
+      displayName: 'Born',
+      charging: textState(vwCharging)?.toLowerCase() ?? null,
       plugged,
-      chargerPowerKw: readingIn(vwPower, powerUnits) ?? readingIn(power, powerUnits),
-      chargeRemainingSeconds: readingIn(remaining, new Map([['s', 1], ['min', 60], ['h', 3600]])),
+      chargerPowerKw: readingIn(vwPower, powerUnits),
+      chargeRemainingSeconds: null,
       reportedAt: Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
       updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,
@@ -201,49 +154,10 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
 
   async function refresh() {
     checked = now();
-    if (haConfigured) {
-      try {
-        reading = await readHomeAssistant();
-        return;
-      } catch (error) {
-        console.error('Home Assistant refresh failed:', error.message);
-      }
-    }
-    if (!tronityConfigured) {
-      if (reading) reading = { ...reading, stale: true };
-      return;
-    }
     try {
-      if (!token || now() >= tokenExpires) await authorize();
-      const options = { headers: { Authorization: `Bearer ${token}` } };
-      const payload = await json('/v1/vehicles', options);
-      const vehicles = Array.isArray(payload) ? payload : payload.data;
-      if (vehicles?.length !== 1 || vehicles[0]?.id == null || Number(payload.total) > 1) {
-        throw new Error('The TRONITY Extension must have exactly one assigned vehicle');
-      }
-      const id = encodeURIComponent(vehicles[0].id);
-      const data = await json(`/v1/vehicles/${id}/bulk`, options);
-      if (!Number.isFinite(data.level) || data.level < 0 || data.level > 100) {
-        throw new Error('TRONITY returned no valid battery percentage');
-      }
-      const timestamp = Number(data.timestamp);
-      const milliseconds = timestamp < 1e11 ? timestamp * 1000 : timestamp;
-      const reported = new Date(milliseconds);
-      reading = {
-        battery: data.level,
-        source: 'tronity',
-        rangeKm: nonnegative(data.range),
-        odometerKm: nonnegative(data.odometer),
-        charging: typeof data.charging === 'string' && data.charging.trim() ? data.charging.trim() : null,
-        plugged: typeof data.plugged === 'boolean' ? data.plugged : null,
-        chargerPowerKw: nonnegative(data.chargerPower),
-        chargeRemainingSeconds: nonnegative(data.chargeRemainingTime),
-        reportedAt: timestamp > 0 && Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
-        stale: false,
-      };
+      reading = await readHomeAssistant();
     } catch (error) {
-      token = undefined;
-      console.error('TRONITY refresh failed:', error.message);
+      console.error('Home Assistant refresh failed:', error.message);
       if (reading) reading = { ...reading, stale: true };
     }
   }
@@ -271,13 +185,7 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const clientId = process.env.TRONITY_CLIENT_ID?.trim();
-  const clientSecret = process.env.TRONITY_CLIENT_SECRET?.trim();
   const haUrl = process.env.HA_URL?.trim();
   const haToken = process.env.HA_TOKEN?.trim();
-  if (Boolean(haUrl) !== Boolean(haToken)) throw new Error('Set both HA_URL and HA_TOKEN');
-  if (!(haUrl && haToken) && !(clientId && clientSecret)) {
-    throw new Error('Configure Home Assistant or TRONITY credentials');
-  }
-  createDashboard({ clientId, clientSecret, haUrl, haToken }).listen(8791, process.env.LISTEN_HOST || '127.0.0.1');
+  createDashboard({ haUrl, haToken }).listen(8791, process.env.LISTEN_HOST || '127.0.0.1');
 }

@@ -1,41 +1,45 @@
-# CUPRA Born web app
+# CUPRA Born webapp
 
-A read-only dashboard for a 2022 CUPRA Born V3. It reads Home Assistant, preferring VW Group Connect for battery readings, with TRONITY fallbacks when configured. It displays the recorded report time with its source-specific label. Range, odometer, charging status, plug status, charging power and remaining time appear when supplied by TRONITY. A dash means the API did not provide the reading. The backend caches responses for one minute. A failed refresh retains the previous reading with a status message.
+Read-only dashboard for a 2022 CUPRA Born V3, 150 kW, 58 kWh.
+All readings come from Home Assistant: VW Group Connect's EU Data Act portal
+sensors and a separate OpenOBD panel fed by the iPhone and Vgate adapter.
+The backend makes no direct manufacturer-cloud requests.
+
+## Configuration
+
+Copy `.env.example` to `.env` and set `HA_URL` and `HA_TOKEN`.
+Use your working Home Assistant LAN address and a long-lived access token.
+Keep `.env` private with `chmod 600 .env`. Never commit credentials,
+webhook IDs or diagnostic logs. This app only reads HA state endpoints;
+an administrator token and the HA template endpoint are not required.
 
 ## Run on YunoHost
 
-1. Clone the GitHub repository on the server into a new directory. For a private repository, use a GitHub deploy key with read access or transfer the checkout over SSH.
-2. From that directory, run `umask 077` and `cp -n .env.example .env`. Edit `.env` with the Client ID and Client Secret from TRONITY Extension. The extension should have exactly one assigned vehicle. Check `chmod 600 .env`.
-3. Run `docker compose up -d --build` and verify with `curl -fsS http://127.0.0.1:8791/api/battery`.
-4. Add a dedicated domain such as `cupra.liquorstane.eu` to YunoHost and configure DNS and HTTPS. Install the YunoHost **Redirect** app in reverse proxy mode at the domain root, pointing to `http://127.0.0.1:8791`. Remove **Visitors** from the app permission and grant access to the intended YunoHost users.
-5. In a private Safari window, verify that both the dashboard and `/api/battery` require YunoHost sign-in. Sign in and compare the displayed charge and report time with TRONITY.
+1. Clone this repository into `~/cupra-born-webapp` and configure `.env`.
+2. Run `sudo docker compose up -d --build`.
+3. Check `curl -fsS http://127.0.0.1:8791/api/battery`.
+4. Use YunoHost Redirect as a reverse proxy to `http://127.0.0.1:8791`.
+   Require YunoHost sign-in for both the dashboard and API.
 
-The host port is bound to loopback. The YunoHost proxy provides authentication for the dashboard and its API. Keep the server's `.env` private.
+The container's host port is bound to loopback. For local use, Node.js 22 or
+later can run `node --env-file=.env server.mjs`.
 
-## Charging settings
+## VW portal readings
 
-Use E-Manager in My CUPRA or the car's infotainment system to manage the charging target and charging routines. The dashboard uses the TRONITY read API. TRONITY documents start and stop commands, but support and write permission for this Born have yet to be verified. Its published API does not document setting a charge target or editing CUPRA departure schedules.
+The main gauge reads `sensor.garage_cupra_024092_battery_level`.
+Range, odometer, charging state, cable, charge target and power read the
+corresponding `garage_cupra_024092` entities. Missing values show a dash.
+Charge time remaining is currently unavailable.
+Battery time is labelled as the HA state-change time, not vehicle capture time.
 
-## Run locally
+The vehicle status panel reads locks, openings and parking lights. Unknown
+means no usable value was supplied. Vehicle report time and HA receipt time
+are shown separately and do not guarantee that every individual field is current.
+Lock readings are historical observations, not assurances that the car is secure.
 
-With Node.js 22 or later and the configured `.env`, run `node --env-file=.env server.mjs` and open `http://127.0.0.1:8791`.
+## OpenOBD readings
 
-## Use the Home Assistant battery sensor
-
-On YunoHost, add `HA_URL` and `HA_TOKEN` to the existing private `.env`.
-Use the same Home Assistant LAN URL as Aerona and a Home Assistant access token.
-The app reads the Born battery, range, odometer, display name, charging status, cable status, charging power and time remaining entities. Home Assistant's
-last reported time may differ from the vehicle's report time.
-Direct TRONITY remains available when its credentials are configured and the
-Home Assistant sensor cannot be read. The direct source also exposes the
-additional telemetry it returns. Rebuild with `sudo docker compose up -d --build`.
-
-The displayed report time comes from a fixed, read-only Home Assistant template rendered via `/api/template`. The endpoint requires an administrator token. If unavailable, the dashboard still shows battery and telemetry with the report time marked unavailable.
-
-## OpenOBD and vehicle status
-
-The dashboard has a separate OpenOBD panel for charge, HV battery temperature,
-HV voltage and measurement time. It reads these Home Assistant entities:
+Required entities:
 
 - `sensor.born_openobd_charge`
 - `sensor.born_openobd_battery_temperature`
@@ -43,20 +47,21 @@ HV voltage and measurement time. It reads these Home Assistant entities:
 - `sensor.born_openobd_measured_at`
 - `binary_sensor.born_openobd_reading_recent`
 
-The numerical sensors must include a `measured_at` attribute. Their measurement
-time must match the timestamp sensor to the same second: Home Assistant can drop
-fractional seconds from timestamp sensor states. Missing, invalid or mismatched
-readings show Unknown. Negative battery temperatures are supported. Readings
-become old after five minutes; this does not erase the last known values.
-OpenOBD does not replace the main VW/TRONITY battery gauge.
+The numerical sensors need `measured_at` attributes matching the timestamp
+sensor to the same second. This tolerates HA dropping fractional seconds.
+Missing, invalid and mismatched readings show Unknown. Negative temperatures
+are supported. Readings become old after five minutes and remain visible.
+The iPhone must collect readings and be able to reach HA for new data to arrive.
+This webapp does not operate Bluetooth or create the HA webhook.
 
-OpenOBD sends readings from the iPhone to an HA webhook when the phone can reach
-HA. This webapp only reads HA; it does not create the webhook or collect Bluetooth
-readings itself. Do not commit webhook IDs, HA tokens or diagnostic logs.
+OpenOBD is separate from the main VW gauge. If VW battery data is unavailable,
+the OpenOBD panel can still display its valid readings, with the VW gauge empty.
 
-A vehicle-status panel reads VW Group Connect lock, opening and parking-light
-entities. Unknown is shown for unsupported/unavailable values. Vehicle report and
-HA receipt times are separate; neither guarantees that every field is current.
-These readings are historical observations, not assurances that the car is secure.
+## Refresh and failure handling
 
-See `OPENOBD-UPDATE.md` and `VEHICLE-STATUS-UPDATE.md` for deployment and rollback.
+HA is polled on demand at most once per minute. Failed refreshes retain the last
+response and mark it stale; this flag describes a refresh failure, not the age of
+every car reading. OpenOBD measurement age and VW's stale-data indication are
+shown separately. No car commands or charging-setting changes are sent.
+
+See `OPENOBD-UPDATE.md` and `VEHICLE-STATUS-UPDATE.md` for installation and rollback.

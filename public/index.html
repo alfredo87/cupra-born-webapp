@@ -65,6 +65,34 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
     <p id="status" role="status"></p>
     <button id="refresh" type="button">Refresh reading</button>
   </section>
+  <section aria-labelledby="openobd-label">
+    <h2 id="openobd-label">OpenOBD · local readings</h2>
+    <p id="obd-freshness" role="status">No OpenOBD reading available.</p>
+    <dl>
+      <dt>Battery charge</dt><dd id="obd-charge">Unknown</dd>
+      <dt>Battery temperature</dt><dd id="obd-temperature">Unknown</dd>
+      <dt>HV battery voltage</dt><dd id="obd-voltage">Unknown</dd>
+    </dl>
+    <p id="obd-measured">Measured: Unknown</p>
+    <p>From Vgate via your iPhone. Updates arrive when OpenOBD reads the car and can reach Home Assistant. Readings become old after five minutes.</p>
+  </section>
+  <section aria-labelledby="vehicle-status-label">
+    <h2 id="vehicle-status-label">Last reported vehicle status</h2>
+    <p id="vehicle-reported">Vehicle report time: Unknown</p>
+    <dl>
+      <dt>Door locks</dt><dd id="doors-locked">Unknown</dd>
+      <dt>Doors</dt><dd id="doors-open">Unknown</dd>
+      <dt>Windows</dt><dd id="windows-open">Unknown</dd>
+      <dt>Bonnet</dt><dd id="bonnet-open">Unknown</dd>
+      <dt>Boot</dt><dd id="boot-open">Unknown</dd>
+      <dt>Parking lights</dt><dd id="parking-lights">Unknown</dd>
+      <dt>Left parking light</dt><dd id="parking-left">Unknown</dd>
+      <dt>Right parking light</dt><dd id="parking-right">Unknown</dd>
+    </dl>
+    <p id="vehicle-received"></p>
+    <p id="vehicle-freshness" role="status"></p>
+    <p>Values are last reported states. Unknown means no usable reading was supplied. The vehicle report time may not date every individual field.</p>
+  </section>
 </main>
 <script>
 const charge = document.getElementById('charge');
@@ -76,6 +104,47 @@ const format = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle
 const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
 const miles = (km) => Number.isFinite(km) ? number.format(Math.round(km / 1.609344)) + ' mi' : '—';
 const show = (id, value) => { document.getElementById(id).textContent = value; };
+function renderVehicleStatus(vehicle, failed = false) {
+  const data = vehicle || {};
+  const binary = (value, yes, no) => value === true ? yes : value === false ? no : 'Unknown';
+  show('doors-locked', binary(data.doorsLocked, 'Locked', 'Unlocked'));
+  for (const [id, key] of [['doors-open', 'doorsOpen'], ['windows-open', 'windowsOpen'], ['bonnet-open', 'bonnetOpen'], ['boot-open', 'bootOpen']]) {
+    show(id, binary(data[key], 'Open', 'Closed'));
+  }
+  for (const [id, key] of [['parking-lights', 'parkingLights'], ['parking-left', 'parkingLightLeft'], ['parking-right', 'parkingLightRight']]) {
+    show(id, binary(data[key], 'On', 'Off'));
+  }
+  const date = value => value && Number.isFinite(new Date(value).getTime()) ? format.format(new Date(value)) + ' UK time' : 'Unknown';
+  show('vehicle-reported', 'Vehicle last reported: ' + date(data.reportedAt));
+  show('vehicle-received', 'Received by Home Assistant: ' + date(data.receivedAt));
+  show('vehicle-freshness', failed ? 'Refresh failed. Vehicle status may be out of date.' : data.stale === true ? 'Home Assistant reports stale vehicle data.' : data.stale == null ? 'Vehicle freshness unavailable.' : '');
+}
+let latestOpenObd = null;
+let openObdRefreshFailed = false;
+function renderOpenObd(data, failed = false) {
+  latestOpenObd = data || null;
+  openObdRefreshFailed = failed;
+  const value = (v, unit) => Number.isFinite(v) ? number.format(v) + unit : 'Unknown';
+  show('obd-charge', value(data?.charge, '%'));
+  show('obd-temperature', value(data?.batteryTemperatureC, ' °C'));
+  show('obd-voltage', value(data?.hvVoltage, ' V'));
+  const time = data?.measuredAt ? new Date(data.measuredAt) : null;
+  show('obd-measured', time && Number.isFinite(time.getTime())
+    ? 'Measured: ' + format.format(time) + ' UK time' : 'Measured: Unknown');
+  updateOpenObdFreshness();
+}
+function updateOpenObdFreshness() {
+  const data = latestOpenObd;
+  const hasValues = [data?.charge, data?.batteryTemperatureC, data?.hvVoltage].some(Number.isFinite);
+  const measured = data?.measuredAt ? Date.parse(data.measuredAt) : NaN;
+  const age = Date.now() - measured;
+  const message = openObdRefreshFailed ? 'Refresh failed — displayed OpenOBD readings may be old.'
+    : !hasValues ? 'No usable OpenOBD readings available.'
+    : !Number.isFinite(age) || age < 0 ? 'Measurement time cannot be verified.'
+    : data.recent && age < 300000 ? 'Recent measurement · less than 5 minutes old.'
+    : 'Last recorded readings — no recent update.';
+  show('obd-freshness', message);
+}
 async function refresh() {
   button.disabled = true;
   status.textContent = 'Checking battery…';
@@ -83,8 +152,10 @@ async function refresh() {
     const response = await fetch('api/battery', { cache: 'no-store' });
     if (!response.ok || response.redirected) throw new Error();
     const data = await response.json();
-    charge.textContent = `${data.battery}%`;
-    meter.style.setProperty('--charge-angle', (data.battery * 3.6) + 'deg');
+    renderVehicleStatus(data.vehicleStatus, data.stale);
+    renderOpenObd(data.openObd, Boolean(data.stale));
+    charge.textContent = Number.isFinite(data.battery) ? `${data.battery}%` : '—';
+    meter.style.setProperty('--charge-angle', ((Number.isFinite(data.battery) ? data.battery : 0) * 3.6) + 'deg');
     const timeLabel = data.batteryProvider === 'vw-group-connect'
       ? 'Battery last changed in Home Assistant'
       : 'Time last reported';
@@ -106,11 +177,15 @@ async function refresh() {
     show('remaining', Number.isFinite(data.chargeRemainingSeconds) ? Math.ceil(data.chargeRemainingSeconds / 60) + ' min' : '—');
     status.textContent = data.stale ? 'Could not refresh. Showing the last available reading.' : '';
   } catch {
+    openObdRefreshFailed = true;
+    updateOpenObdFreshness();
+    show('vehicle-freshness', 'Refresh failed. Previously displayed vehicle status may be out of date.');
     status.textContent = 'Could not refresh the battery reading. Try again in a minute.';
   } finally {
     button.disabled = false;
   }
 }
+setInterval(updateOpenObdFreshness, 15000);
 button.addEventListener('click', refresh);
 refresh();
 setInterval(() => { if (!document.hidden && !button.disabled) refresh(); }, 60000);

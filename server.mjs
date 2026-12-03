@@ -59,9 +59,16 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       headers: { Authorization: authorization },
     }, origin);
 
+    const obdResultsPromise = Promise.allSettled([
+      'sensor.born_openobd_charge',
+      'sensor.born_openobd_battery_temperature',
+      'sensor.born_openobd_hv_voltage',
+      'sensor.born_openobd_measured_at',
+      'binary_sensor.born_openobd_reading_recent',
+    ].map(readEntity));
     const [batteryResult, range, odometer, displayName, chargingBinary, pluggedBinary,
       remaining, power, chargingSensor, pluggedSensor, reportTime,
-      vwBattery, vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget] = await Promise.allSettled([
+      vwBattery, vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget, ...vehicleResults] = await Promise.allSettled([
       readEntity(bornBatteryEntity),
       readEntity('sensor.garage_born_tronity_born_range'),
       readEntity('sensor.garage_born_tronity_born_odometer'),
@@ -80,20 +87,72 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
       readEntity('binary_sensor.garage_cupra_024092_charging_cable_connected'),
       readEntity('sensor.garage_cupra_024092_charging_power'),
       readEntity('sensor.garage_cupra_024092_charge_target'),
+      ...[
+        'binary_sensor.garage_cupra_024092_doors_locked',
+        'binary_sensor.garage_cupra_024092_doors_open',
+        'binary_sensor.garage_cupra_024092_windows_open',
+        'binary_sensor.garage_cupra_024092_hood_open',
+        'binary_sensor.garage_cupra_024092_trunk_open',
+        'binary_sensor.garage_cupra_024092_parking_light',
+        'binary_sensor.garage_cupra_024092_parking_light_left',
+        'binary_sensor.garage_cupra_024092_parking_light_right',
+        'sensor.garage_cupra_024092_vehicle_last_reported',
+        'sensor.garage_cupra_024092_last_snapshot_received',
+        'binary_sensor.garage_cupra_024092_data_stale',
+      ].map(readEntity),
     ]);
 
     function readingIn(result, factors) {
-      const state = result.value?.state;
+      const state = result?.value?.state;
       const value = typeof state === 'string' && state.trim() ? nonnegative(Number(state)) : null;
-      const factor = factors.get(result.value?.attributes?.unit_of_measurement);
+      const factor = factors.get(result?.value?.attributes?.unit_of_measurement);
       return value !== null && factor !== undefined ? value * factor : null;
     }
 
     function textState(result) {
-      const state = result.value?.state;
+      const state = result?.value?.state;
       const text = typeof state === 'string' ? state.trim() : '';
       return text && !['unknown', 'unavailable', 'none', 'null'].includes(text.toLowerCase()) ? text : null;
     }
+
+    const keys = ['doorsLocked', 'doorsOpen', 'windowsOpen', 'bonnetOpen', 'bootOpen',
+      'parkingLights', 'parkingLightLeft', 'parkingLightRight'];
+    const vehicleStatus = Object.fromEntries(keys.map((key, index) => {
+      const state = textState(vehicleResults[index]);
+      return [key, state === 'on' ? true : state === 'off' ? false : null];
+    }));
+    const validTime = (result) => {
+      const value = textState(result);
+      const time = value ? new Date(value) : null;
+      return time && Number.isFinite(time.getTime()) ? time.toISOString() : null;
+    };
+    vehicleStatus.reportedAt = validTime(vehicleResults[8]);
+    vehicleStatus.receivedAt = validTime(vehicleResults[9]);
+    const staleState = textState(vehicleResults[10]);
+    vehicleStatus.stale = staleState === 'on' ? true : staleState === 'off' ? false : null;
+
+    const obdResults = await obdResultsPromise;
+    const measuredAt = validTime(obdResults[3]);
+    const measurementTime = measuredAt ? Date.parse(measuredAt) : NaN;
+    const age = now() - measurementTime;
+    const obdValue = (index, units, minimum, maximum) => {
+      const entity = obdResults[index]?.value;
+      const value = textState(obdResults[index]);
+      const numeric = value === null ? NaN : Number(value);
+      const fieldTime = Date.parse(entity?.attributes?.measured_at ?? '');
+      return Number.isFinite(numeric) && numeric >= minimum && numeric <= maximum &&
+        units.includes(entity?.attributes?.unit_of_measurement) &&
+        Number.isFinite(measurementTime) &&
+        Math.floor(fieldTime / 1000) === Math.floor(measurementTime / 1000) ? numeric : null;
+    };
+    const openObd = {
+      charge: obdValue(0, ['%'], 0, 100),
+      batteryTemperatureC: obdValue(1, ['°C', '℃'], -50, 100),
+      hvVoltage: obdValue(2, ['V'], 100, 600),
+      measuredAt,
+      recent: Number.isFinite(age) && age >= 0 && age < 300000 &&
+        textState(obdResults[4]) !== 'off',
+    };
 
     const chargingState = textState(chargingSensor);
     const chargingFlag = textState(chargingBinary);
@@ -108,9 +167,10 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
     const vwLevel = readingIn(vwBattery, percent);
     const useVw = vwLevel !== null && vwLevel <= 100;
     const data = (useVw ? vwBattery : batteryResult).value ?? {};
-    const battery = useVw ? vwLevel : Number(textState(batteryResult) ?? NaN);
+    const rawBattery = useVw ? vwLevel : Number(textState(batteryResult) ?? NaN);
+    const battery = Number.isFinite(rawBattery) && rawBattery >= 0 && rawBattery <= 100 ? rawBattery : null;
     const vwChargeTarget = readingIn(vwTarget, percent);
-    if (!Number.isFinite(battery) || battery < 0 || battery > 100) {
+    if (battery === null && ![openObd.charge, openObd.batteryTemperatureC, openObd.hvVoltage].some(Number.isFinite)) {
       throw new Error('Home Assistant battery sensor unavailable');
     }
     const updated = new Date(data.last_updated);
@@ -121,7 +181,9 @@ export function createDashboard({ clientId, clientSecret, haUrl, haToken, reques
     return {
       battery,
       source: 'home-assistant',
-      batteryProvider: useVw ? 'vw-group-connect' : 'tronity',
+      batteryProvider: battery === null ? null : useVw ? 'vw-group-connect' : 'tronity',
+      openObd,
+      vehicleStatus,
       chargeTarget: vwChargeTarget !== null && vwChargeTarget <= 100 ? vwChargeTarget : null,
       rangeKm: readingIn(vwRange, distanceUnits) ?? readingIn(range, distanceUnits),
       odometerKm: readingIn(vwOdometer, distanceUnits) ?? readingIn(odometer, distanceUnits),

@@ -2,7 +2,8 @@
 
 Read-only dashboard for a 2022 CUPRA Born V3, 150 kW, 58 kWh.
 All readings come from Home Assistant: VW Group Connect's EU Data Act portal
-sensors and a separate OpenOBD panel fed by the iPhone and Vgate adapter.
+sensors and OpenOBD readings fed by the iPhone and Vgate adapter.
+The top battery circle uses OpenOBD exclusively.
 The backend makes no direct manufacturer-cloud requests.
 
 ## Configuration
@@ -26,11 +27,9 @@ later can run `node --env-file=.env server.mjs`.
 
 ## VW portal readings
 
-The main gauge reads `sensor.garage_cupra_024092_battery_level`.
 Range, odometer, charging state, cable, charge target and power read the
 corresponding `garage_cupra_024092` entities. Missing values show a dash.
 Charge time remaining is currently unavailable.
-Battery time is labelled as the HA state-change time, not vehicle capture time.
 
 The vehicle status panel reads locks, openings and parking lights. Unknown
 means no usable value was supplied. Vehicle report time and HA receipt time
@@ -54,8 +53,16 @@ are supported. Readings become old after five minutes and remain visible.
 The iPhone must collect readings and be able to reach HA for new data to arrive.
 This webapp does not operate Bluetooth or create the HA webhook.
 
-OpenOBD is separate from the main VW gauge. If VW battery data is unavailable,
-the OpenOBD panel can still display its valid readings, with the VW gauge empty.
+The main battery circle reads `sensor.born_openobd_charge`, rounded to one
+decimal place. Its timestamp is the OpenOBD measurement time, including when
+a saved trip is uploaded later. Older readings stay visible and are labelled
+as last recorded readings; the display does not imply a live connection.
+There is no fallback to the VW battery percentage. Missing OpenOBD charge
+shows a dash, even when VW reports a battery percentage.
+
+Enable Trip summaries in OpenOBD's Home Assistant settings to deliver finished
+trips. The HA template must support live, live_batch and trip payloads.
+Use Send again on a saved trip to recover its samples when needed.
 
 ## Refresh and failure handling
 

@@ -48,11 +48,13 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
   <section aria-labelledby="charge-label">
     <div id="meter" class="battery-dial">
       <div class="battery-face">
-        <h2 id="charge-label">Battery charge</h2>
+        <h2 id="charge-label">Battery charge · OpenOBD</h2>
         <output id="charge" aria-live="polite">—</output>
       </div>
     </div>
     <p id="reported"></p>
+    <p id="battery-freshness" role="status"></p>
+    <p>Other vehicle readings below come from the VW portal and may have different measurement times.</p>
     <dl>
       <dt>Estimated range</dt><dd id="range">—</dd>
       <dt>Odometer</dt><dd id="odometer">—</dd>
@@ -144,6 +146,8 @@ function updateOpenObdFreshness() {
     : data.recent && age < 300000 ? 'Recent measurement · less than 5 minutes old.'
     : 'Last recorded readings — no recent update.';
   show('obd-freshness', message);
+  show('battery-freshness', !Number.isFinite(data?.charge)
+    ? 'No usable OpenOBD battery reading available.' : message);
 }
 async function refresh() {
   button.disabled = true;
@@ -154,19 +158,13 @@ async function refresh() {
     const data = await response.json();
     renderVehicleStatus(data.vehicleStatus, data.stale);
     renderOpenObd(data.openObd, Boolean(data.stale));
-    charge.textContent = Number.isFinite(data.battery) ? `${data.battery}%` : '—';
+    charge.textContent = Number.isFinite(data.battery) ? `${number.format(data.battery)}%` : '—';
     meter.style.setProperty('--charge-angle', ((Number.isFinite(data.battery) ? data.battery : 0) * 3.6) + 'deg');
-    const timeLabel = data.batteryProvider === 'vw-group-connect'
-      ? 'Battery last changed in Home Assistant'
-      : 'Time last reported';
+    const timeLabel = 'Battery measured by OpenOBD';
     reported.textContent = data.reportedAt
       ? `${timeLabel}: ${format.format(new Date(data.reportedAt))} UK time`
       : timeLabel + ': unavailable';
-    reported.title = data.batteryProvider === 'vw-group-connect'
-      ? 'Battery value from VW Group Connect'
-      : data.source === 'home-assistant'
-      ? 'Time Home Assistant last received the battery sensor reading'
-      : 'Reading time unavailable';
+    reported.title = 'Time the reading was recorded in the car, including readings uploaded later';
     show('vehicle-name', data.displayName || 'CUPRA Born');
     show('range', miles(data.rangeKm));
     show('odometer', miles(data.odometerKm));

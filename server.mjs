@@ -38,8 +38,7 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       'sensor.born_openobd_measured_at',
       'binary_sensor.born_openobd_reading_recent',
     ].map(readEntity));
-    const [vwBattery, vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget, ...vehicleResults] = await Promise.allSettled([
-      readEntity('sensor.garage_cupra_024092_battery_level'),
+    const [vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget, ...vehicleResults] = await Promise.allSettled([
       readEntity('sensor.garage_cupra_024092_electric_range'),
       readEntity('sensor.garage_cupra_024092_odometer'),
       readEntity('sensor.garage_cupra_024092_charging_status'),
@@ -121,21 +120,17 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
     const distanceUnits = new Map([['km', 1], ['mi', 1.609344]]);
     const percent = new Map([['%', 1]]);
     const powerUnits = new Map([['kW', 1], ['W', 0.001]]);
-    const vwLevel = readingIn(vwBattery, percent);
-    const useVw = vwLevel !== null && vwLevel <= 100;
-    const data = vwBattery.value ?? {};
-    const rawBattery = useVw ? vwLevel : NaN;
-    const battery = Number.isFinite(rawBattery) && rawBattery >= 0 && rawBattery <= 100 ? rawBattery : null;
+    const battery = openObd.charge;
     const vwChargeTarget = readingIn(vwTarget, percent);
     if (battery === null && ![openObd.charge, openObd.batteryTemperatureC, openObd.hvVoltage].some(Number.isFinite)) {
       throw new Error('Home Assistant battery sensor unavailable');
     }
-    const updated = new Date(data.last_updated);
-    const reported = new Date(data.last_changed ?? '');
+    const updated = new Date(obdResults[0]?.value?.last_updated ?? '');
     return {
       battery,
       source: 'home-assistant',
-      batteryProvider: battery === null ? null : 'vw-group-connect',
+      batteryProvider: battery === null ? null : 'openobd',
+      batteryRecent: battery !== null && openObd.recent,
       openObd,
       vehicleStatus,
       chargeTarget: vwChargeTarget !== null && vwChargeTarget <= 100 ? vwChargeTarget : null,
@@ -146,8 +141,8 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       plugged,
       chargerPowerKw: readingIn(vwPower, powerUnits),
       chargeRemainingSeconds: null,
-      reportedAt: Number.isFinite(reported.getTime()) ? reported.toISOString() : null,
-      updatedAt: data.last_updated && Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
+      reportedAt: battery === null ? null : measuredAt,
+      updatedAt: Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,
     };
   }

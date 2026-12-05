@@ -3,189 +3,117 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0f14">
-<title>CUPRA Born Battery</title>
+<title>CUPRA Born Dashboard</title>
 <style>
 :root{color-scheme:dark;font:16px Inter,ui-sans-serif,system-ui,sans-serif;background:#0b0f14;color:#f8fafc}
-body{box-sizing:border-box;min-height:100vh;margin:0;padding:clamp(1.25rem,6vw,4rem);background:radial-gradient(circle at top left,#172554,transparent 34%),#0b0f14}
-main{max-width:32rem;margin:5vh auto}
-.vehicle-photo{display:block;width:100%;height:auto;margin:.75rem auto 0}
-h1{font-size:clamp(2rem,8vw,3.25rem);margin:0}
-p{color:#cbd5e1;line-height:1.5}
-section{margin:2rem 0;padding:clamp(1.25rem,5vw,2rem);background:linear-gradient(135deg,#172554,#1e293b);border:1px solid #334155;border-radius:26px;box-shadow:0 12px 32px rgba(0,0,0,.2)}
-output{display:block;font-size:clamp(3rem,14vw,5rem);font-weight:700;color:#7dd3fc}
-.battery-dial {
-  --charge-angle: 0deg;
-  width: min(100%, 15rem);
-  aspect-ratio: 1;
-  margin: 0 auto 1.25rem;
-  padding: 10px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  background: conic-gradient(#5eead4 var(--charge-angle), #123d46 var(--charge-angle));
-  box-shadow: 0 0 28px rgba(45, 212, 191, .2);
-}
-.battery-face {
-  display: grid;
-  place-content: center;
-  height: 100%;
-  border-radius: 50%;
-  text-align: center;
-  background: radial-gradient(circle at 32% 26%, #0f766e, #164e63 62%, #0f172a);
-}
-.battery-face h2 { margin: 0; font-size: 1rem; }
-.battery-face output { color: #f8fafc; font-size: clamp(2.25rem, 11vw, 3.75rem); }
-button{font:inherit;padding:.7rem 1rem;border-radius:.45rem;border:1px solid #475569;background:#0f172a;color:inherit;cursor:pointer}
-dl{display:grid;grid-template-columns:1fr auto;gap:.7rem 1rem;margin:1.25rem 0;color:#cbd5e1}
-dl[hidden]{display:none}
-dd{margin:0;text-align:right;color:#f8fafc}
-button:hover:enabled{background:#0369a1;border-color:#7dd3fc}
-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+*{box-sizing:border-box}body{margin:0;padding:clamp(1rem,4vw,3rem);background:radial-gradient(circle at top left,#172554,transparent 45%),#0b0f14;min-height:100vh}main{max-width:68rem;margin:1rem auto 3rem}header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1{font-size:clamp(2rem,5vw,3.25rem);margin:0}h2{font-size:1.1rem;margin:0}p{color:#cbd5e1;line-height:1.5}header p{margin:.4rem 0}.eyebrow{color:#5eead4;text-transform:uppercase;font-size:.73rem;letter-spacing:.16em;font-weight:700}.hero,.tile,.journey{background:linear-gradient(135deg,#172554,#1e293b);border:1px solid #334155;border-radius:26px;box-shadow:0 12px 32px #0003}.hero{margin:1.5rem 0;display:grid;grid-template-columns:1.1fr 1fr;align-items:center;overflow:hidden}.car{padding:1.5rem}.vehicle-photo{display:block;width:100%;height:auto;filter:drop-shadow(0 15px 15px #0006)}.car p{font-size:.9rem;margin:0}.battery{padding:2rem 1.5rem;text-align:center}.battery-dial{--charge-angle:0deg;width:min(100%,15rem);aspect-ratio:1;margin:0 auto 1rem;padding:10px;border-radius:50%;background:conic-gradient(#5eead4 var(--charge-angle),#123d46 var(--charge-angle));box-shadow:0 0 28px #2dd4bf33}.battery-face{display:grid;place-content:center;height:100%;border-radius:50%;background:radial-gradient(circle at 32% 26%,#0f766e,#164e63 62%,#0f172a)}.battery-face h2{font-size:.95rem}.battery-face output{font-size:clamp(2.5rem,7vw,3.75rem);font-weight:750}.battery p{font-size:.85rem;margin:.5rem 0}.badge{display:inline-block;border:1px solid #475569;border-radius:99px;padding:.35rem .8rem;font-size:.78rem;color:#cbd5e1}.badge[data-tone="recent"]{color:#99f6e4;border-color:#0f766e;background:#134e4a66}.badge[data-tone="old"]{color:#fde68a;border-color:#854d0e;background:#713f1222}.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:1.5rem}.tile{padding:1.25rem;min-width:0}.tile h2{color:#cbd5e1;font-size:.85rem;font-weight:500}.tile-value{display:block;font-size:clamp(1.6rem,3vw,2.2rem);font-weight:700;letter-spacing:-.04em;color:#7dd3fc;margin:.65rem 0}.tile:nth-child(2) .tile-value{color:#5eead4}.tile small{color:#94a3b8;font-size:.73rem;line-height:1.5;display:block}.journey{padding:clamp(1.25rem,3vw,2rem)}.section-heading{display:flex;justify-content:space-between;gap:1rem;align-items:center}.section-heading p{font-size:.8rem;margin:.3rem 0}.trip-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1.5rem 0}.trip-metric{border-left:2px solid #0f766e;padding-left:.8rem}.trip-metric span{display:block;color:#94a3b8;font-size:.8rem}.trip-metric strong{display:block;font-size:1.45rem;margin-top:.4rem}.chart-wrap{margin-top:1.7rem;background:#0f172a77;border-radius:16px;padding:1rem}.chart-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem;color:#cbd5e1;font-size:.85rem}.chart-heading span{color:#5eead4}svg{display:block;width:100%;height:auto;margin-top:.5rem}.chart-times{display:flex;justify-content:space-between;color:#94a3b8;font-size:.75rem}.empty{padding:1rem 0;color:#94a3b8;font-size:.9rem}.footnote{font-size:.78rem;color:#94a3b8}button{font:inherit;font-size:.85rem;padding:.7rem 1rem;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#f8fafc;cursor:pointer;white-space:nowrap}button:hover:enabled{background:#0369a1;border-color:#7dd3fc}button:focus-visible{outline:2px solid white;outline-offset:3px}button:disabled{opacity:.5}#status{font-size:.85rem}footer{text-align:center;color:#94a3b8;font-size:.8rem;margin-top:1.5rem}[hidden]{display:none!important}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.car{padding:1rem 1.5rem 0}.car .eyebrow{display:none}.battery{padding:1rem 1.5rem 1.5rem}.vehicle-photo{max-width:28rem;margin:auto}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.trip-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}header button{margin-top:.5rem}.tile{padding:1rem}.tile-value{font-size:1.8rem}.section-heading{align-items:flex-start;flex-direction:column;gap:.4rem}}
 </style>
 <main>
-  <h1 id="vehicle-name">CUPRA Born</h1>
-  <p>2022 V3 · 150 kW · 58 kWh</p>
-  <img class="vehicle-photo" src="cupra-born.webp" width="1100" height="491" alt="Side view of your blue CUPRA Born">
-  <section aria-labelledby="charge-label">
-    <div id="meter" class="battery-dial">
-      <div class="battery-face">
-        <h2 id="charge-label">Battery charge · OpenOBD</h2>
-        <output id="charge" aria-live="polite">—</output>
-      </div>
-    </div>
-    <p id="reported"></p>
-    <p id="battery-freshness" role="status"></p>
-    <p>Other vehicle readings below come from the VW portal and may have different measurement times.</p>
-    <dl>
-      <dt>Estimated range</dt><dd id="range">—</dd>
-      <dt>Odometer</dt><dd id="odometer">—</dd>
-      <dt>Charging status</dt><dd id="charging">—</dd>
-      <dt>Charge cable</dt><dd id="plugged">—</dd>
-      <dt>Charge target</dt><dd id="target">—</dd>
-      <dt>Charging power</dt><dd id="power">—</dd>
-      <dt>Time remaining</dt><dd id="remaining">—</dd>
-    </dl>
-    <p id="status" role="status"></p>
-    <button id="refresh" type="button">Refresh reading</button>
-  </section>
-  <section aria-labelledby="openobd-label">
-    <h2 id="openobd-label">OpenOBD · local readings</h2>
-    <p id="obd-freshness" role="status">No OpenOBD reading available.</p>
-    <dl>
-      <dt>Battery charge</dt><dd id="obd-charge">Unknown</dd>
-      <dt>Battery temperature</dt><dd id="obd-temperature">Unknown</dd>
-      <dt>HV battery voltage</dt><dd id="obd-voltage">Unknown</dd>
-    </dl>
-    <p id="obd-measured">Measured: Unknown</p>
-    <p>From Vgate via your iPhone. Updates arrive when OpenOBD reads the car and can reach Home Assistant. Readings become old after five minutes.</p>
-  </section>
-  <section aria-labelledby="vehicle-status-label">
-    <h2 id="vehicle-status-label">Last reported vehicle status</h2>
-    <p id="vehicle-reported">Vehicle report time: Unknown</p>
-    <dl>
-      <dt>Door locks</dt><dd id="doors-locked">Unknown</dd>
-      <dt>Doors</dt><dd id="doors-open">Unknown</dd>
-      <dt>Windows</dt><dd id="windows-open">Unknown</dd>
-      <dt>Bonnet</dt><dd id="bonnet-open">Unknown</dd>
-      <dt>Boot</dt><dd id="boot-open">Unknown</dd>
-      <dt>Parking lights</dt><dd id="parking-lights">Unknown</dd>
-      <dt>Left parking light</dt><dd id="parking-left">Unknown</dd>
-      <dt>Right parking light</dt><dd id="parking-right">Unknown</dd>
-    </dl>
-    <p id="vehicle-received"></p>
-    <p id="vehicle-freshness" role="status"></p>
-    <p>Values are last reported states. Unknown means no usable reading was supplied. The vehicle report time may not date every individual field.</p>
-  </section>
+<header><div><span class="eyebrow">Your electric journey</span><h1>CUPRA <span id="vehicle-name">Born</span></h1><p>2022 V3 · 150 kW · 58 kWh</p></div><button id="refresh" type="button">Refresh readings</button></header>
+<section class="hero" aria-labelledby="charge-label">
+ <div class="car"><p class="eyebrow">Connected through OpenOBD</p><img class="vehicle-photo" src="cupra-born.webp" width="1100" height="491" alt="Your blue CUPRA Born"></div>
+ <div class="battery"><div id="meter" class="battery-dial"><div class="battery-face"><h2 id="charge-label">Battery charge</h2><output id="charge" aria-live="polite">—</output></div></div><span id="freshness" class="badge" role="status">Waiting for readings</span><p id="reported">Measurement time unavailable</p></div>
+</section>
+<p id="status" role="status"></p>
+<div class="tiles">
+ <section class="tile" aria-labelledby="temp-label"><h2 id="temp-label">Battery temperature</h2><output class="tile-value" id="temperature">—</output><small id="temperature-time">No reading yet</small></section>
+ <section class="tile" aria-labelledby="hv-label"><h2 id="hv-label">HV battery voltage</h2><output class="tile-value" id="hv-voltage">—</output><small id="hv-time">No reading yet</small></section>
+ <section class="tile" aria-labelledby="odo-label"><h2 id="odo-label">Total mileage</h2><output class="tile-value" id="odometer">—</output><small id="odometer-time">Awaiting an OpenOBD reading</small></section>
+ <section class="tile" aria-labelledby="aux-label"><h2 id="aux-label">12 V system</h2><output class="tile-value" id="aux-voltage">—</output><small id="aux-time">Control-module voltage · no reading yet</small></section>
+</div>
+<section class="journey" aria-labelledby="journey-label">
+ <div class="section-heading"><div><span class="eyebrow">On the road</span><h2 id="journey-label">Latest journey</h2></div><p id="trip-date"></p></div>
+ <p id="trip-empty" class="empty">No journey received yet. Enable Trip summaries in OpenOBD and send a recorded trip after adding the dashboard sensors to Home Assistant.</p>
+ <div id="trip-content" hidden>
+  <div class="trip-metrics"><div class="trip-metric"><span>Distance</span><strong id="trip-distance">—</strong></div><div class="trip-metric"><span>Duration</span><strong id="trip-duration">—</strong></div><div class="trip-metric"><span>Average speed</span><strong id="trip-speed">—</strong></div><div class="trip-metric"><span id="charge-change-label">Charge used</span><strong id="trip-charge">—</strong></div></div>
+  <div class="chart-wrap"><div class="chart-heading"><strong>Battery during journey</strong><span id="chart-change"></span></div><p id="chart-empty" class="empty">No battery samples received for this journey.</p><div id="chart-content" hidden><svg id="charge-chart" viewBox="0 0 600 180" role="img" aria-labelledby="chart-title chart-description"><title id="chart-title">Battery charge during the latest journey</title><desc id="chart-description"></desc><line x1="42" y1="20" x2="582" y2="20" stroke="#334155"/><line x1="42" y1="150" x2="582" y2="150" stroke="#334155"/><text id="chart-high" x="0" y="25" fill="#94a3b8" font-size="12"></text><text id="chart-low" x="0" y="154" fill="#94a3b8" font-size="12"></text><polygon id="chart-area" fill="#2dd4bf18"/><polyline id="chart-line" fill="none" stroke="#5eead4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="chart-times"><span id="chart-start"></span><span id="chart-end"></span></div></div></div>
+  <p class="footnote">Charge change is measured in percentage points. Journey samples may cover only part of a trip. <span id="trip-max"></span></p>
+ </div>
+</section>
+<footer>Vgate → OpenOBD → Home Assistant<br>Last recorded readings, including trips uploaded later.</footer>
 </main>
 <script>
-const charge = document.getElementById('charge');
-const meter = document.getElementById('meter');
-const reported = document.getElementById('reported');
-const status = document.getElementById('status');
-const button = document.getElementById('refresh');
-const format = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/London' });
-const number = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
-const miles = (km) => Number.isFinite(km) ? number.format(Math.round(km / 1.609344)) + ' mi' : '—';
-const show = (id, value) => { document.getElementById(id).textContent = value; };
-function renderVehicleStatus(vehicle, failed = false) {
-  const data = vehicle || {};
-  const binary = (value, yes, no) => value === true ? yes : value === false ? no : 'Unknown';
-  show('doors-locked', binary(data.doorsLocked, 'Locked', 'Unlocked'));
-  for (const [id, key] of [['doors-open', 'doorsOpen'], ['windows-open', 'windowsOpen'], ['bonnet-open', 'bonnetOpen'], ['boot-open', 'bootOpen']]) {
-    show(id, binary(data[key], 'Open', 'Closed'));
-  }
-  for (const [id, key] of [['parking-lights', 'parkingLights'], ['parking-left', 'parkingLightLeft'], ['parking-right', 'parkingLightRight']]) {
-    show(id, binary(data[key], 'On', 'Off'));
-  }
-  const date = value => value && Number.isFinite(new Date(value).getTime()) ? format.format(new Date(value)) + ' UK time' : 'Unknown';
-  show('vehicle-reported', 'Vehicle last reported: ' + date(data.reportedAt));
-  show('vehicle-received', 'Received by Home Assistant: ' + date(data.receivedAt));
-  show('vehicle-freshness', failed ? 'Refresh failed. Vehicle status may be out of date.' : data.stale === true ? 'Home Assistant reports stale vehicle data.' : data.stale == null ? 'Vehicle freshness unavailable.' : '');
+const $ = id => document.getElementById(id);
+const show = (id, text) => { $(id).textContent = text; };
+const number = new Intl.NumberFormat('en-GB', {maximumFractionDigits:1});
+const whole = new Intl.NumberFormat('en-GB', {maximumFractionDigits:0});
+const dates = new Intl.DateTimeFormat('en-GB', {dateStyle:'medium', timeStyle:'short', timeZone:'Europe/London'});
+const times = new Intl.DateTimeFormat('en-GB', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/London'});
+const value = (v, unit='') => Number.isFinite(v) ? number.format(v) + unit : '—';
+const date = t => t && Number.isFinite(Date.parse(t)) ? dates.format(new Date(t)) + ' UK time' : 'Time unavailable';
+let latest = null;
+let refreshFailed = false;
+function freshness() {
+ const data = latest?.openObd;
+ const age = Date.now() - Date.parse(data?.measuredAt ?? '');
+ let label = 'No battery reading available', tone = '';
+ if (refreshFailed) {label = 'Refresh failed · showing last readings';tone='old';}
+ else if (Number.isFinite(data?.charge)) {
+  if (!Number.isFinite(age) || age < 0) label='Measurement time cannot be verified';
+  else if (data.recent && age < 300000) {label='Recent measurement';tone='recent';}
+  else {label='Last recorded · no recent update';tone='old';}
+ }
+ show('freshness',label);$('freshness').dataset.tone=tone;
 }
-let latestOpenObd = null;
-let openObdRefreshFailed = false;
-function renderOpenObd(data, failed = false) {
-  latestOpenObd = data || null;
-  openObdRefreshFailed = failed;
-  const value = (v, unit) => Number.isFinite(v) ? number.format(v) + unit : 'Unknown';
-  show('obd-charge', value(data?.charge, '%'));
-  show('obd-temperature', value(data?.batteryTemperatureC, ' °C'));
-  show('obd-voltage', value(data?.hvVoltage, ' V'));
-  const time = data?.measuredAt ? new Date(data.measuredAt) : null;
-  show('obd-measured', time && Number.isFinite(time.getTime())
-    ? 'Measured: ' + format.format(time) + ' UK time' : 'Measured: Unknown');
-  updateOpenObdFreshness();
+function renderChart(trip) {
+ const points = (Array.isArray(trip.chargeSeries) ? trip.chargeSeries : []).filter(p => Array.isArray(p) && p.length===2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).sort((a,b)=>a[0]-b[0]);
+ const usable = points.length>=2 && points.at(-1)[0]>points[0][0];
+ $('chart-content').hidden=!usable;$('chart-empty').hidden=usable;
+ show('chart-change','');
+ if (!usable) return;
+ const first=points[0],last=points.at(-1);
+ const min=Math.min(...points.map(p=>p[1])),max=Math.max(...points.map(p=>p[1]));
+ const padding=Math.max(.2,(max-min)*.15),low=Math.max(0,min-padding),high=Math.min(100,max+padding);
+ const coords=points.map(p=>[42+(p[0]-first[0])/(last[0]-first[0])*540,150-(p[1]-low)/(high-low)*130]);
+ $('chart-line').setAttribute('points',coords.map(p=>p.join(',')).join(' '));
+ $('chart-area').setAttribute('points',[[42,150],...coords,[582,150]].map(p=>p.join(',')).join(' '));
+ show('chart-high',number.format(high)+'%');show('chart-low',number.format(low)+'%');
+ show('chart-start',times.format(new Date(first[0]*1000)));show('chart-end',times.format(new Date(last[0]*1000))+' UK');
+ show('chart-change',value(first[1],'%')+' → '+value(last[1],'%'));
+ show('chart-description','Recorded charge from '+value(first[1],'%')+' to '+value(last[1],'%')+'. Vertical scale '+value(low,'%')+' to '+value(high,'%')+'.');
 }
-function updateOpenObdFreshness() {
-  const data = latestOpenObd;
-  const hasValues = [data?.charge, data?.batteryTemperatureC, data?.hvVoltage].some(Number.isFinite);
-  const measured = data?.measuredAt ? Date.parse(data.measuredAt) : NaN;
-  const age = Date.now() - measured;
-  const message = openObdRefreshFailed ? 'Refresh failed — displayed OpenOBD readings may be old.'
-    : !hasValues ? 'No usable OpenOBD readings available.'
-    : !Number.isFinite(age) || age < 0 ? 'Measurement time cannot be verified.'
-    : data.recent && age < 300000 ? 'Recent measurement · less than 5 minutes old.'
-    : 'Last recorded readings — no recent update.';
-  show('obd-freshness', message);
-  show('battery-freshness', !Number.isFinite(data?.charge)
-    ? 'No usable OpenOBD battery reading available.' : message);
+function render(data) {
+ latest=data;
+ const obd=data.openObd??{},extra=data.dashboard??{},trip=extra.latestTrip;
+ show('vehicle-name',data.displayName||'Born');
+ show('charge',value(data.battery,'%'));
+ $('meter').style.setProperty('--charge-angle',((Number.isFinite(data.battery)?Math.max(0,Math.min(100,data.battery)):0)*3.6)+'deg');
+ show('reported','Measured: '+date(obd.measuredAt));
+ show('temperature',value(obd.batteryTemperatureC,' °C'));show('hv-voltage',value(obd.hvVoltage,' V'));
+ show('temperature-time',Number.isFinite(obd.batteryTemperatureC)?date(obd.measuredAt):'No valid reading');
+ show('hv-time',Number.isFinite(obd.hvVoltage)?date(obd.measuredAt):'No valid reading');
+ show('odometer',Number.isFinite(extra.odometer?.value)?whole.format(extra.odometer.value/1.609344)+' mi':'—');
+ show('odometer-time',extra.odometer?date(extra.odometer.measuredAt):'Awaiting an OpenOBD reading');
+ show('aux-voltage',value(extra.auxiliaryVoltage?.value,' V'));
+ show('aux-time',extra.auxiliaryVoltage?'Control module · '+date(extra.auxiliaryVoltage.measuredAt):'Control-module voltage · no reading yet');
+ $('trip-content').hidden=!trip;$('trip-empty').hidden=Boolean(trip);show('trip-date',trip?date(trip.endedAt):'');
+ if (trip) {
+  show('trip-distance',value(trip.distanceKm/1.609344,' mi'));
+  show('trip-duration',value(Math.round(trip.durationSeconds/60),' min'));
+  show('trip-speed',Number.isFinite(trip.averageSpeedKmh)?value(trip.averageSpeedKmh/1.609344,' mph'):'—');
+  const change=trip.chargeUsedPercentagePoints;
+  show('charge-change-label',Number.isFinite(change)&&change<0?'Charge gained':'Charge used');
+  show('trip-charge',Number.isFinite(change)?value(Math.abs(change),' pp'):'—');
+  show('trip-max',Number.isFinite(trip.maximumSpeedKmh)?'Maximum recorded speed: '+value(trip.maximumSpeedKmh/1.609344,' mph')+'.':'');
+  renderChart(trip);
+ }
+ freshness();
 }
 async function refresh() {
-  button.disabled = true;
-  status.textContent = 'Checking battery…';
-  try {
-    const response = await fetch('api/battery', { cache: 'no-store' });
-    if (!response.ok || response.redirected) throw new Error();
-    const data = await response.json();
-    renderVehicleStatus(data.vehicleStatus, data.stale);
-    renderOpenObd(data.openObd, Boolean(data.stale));
-    charge.textContent = Number.isFinite(data.battery) ? `${number.format(data.battery)}%` : '—';
-    meter.style.setProperty('--charge-angle', ((Number.isFinite(data.battery) ? data.battery : 0) * 3.6) + 'deg');
-    const timeLabel = 'Battery measured by OpenOBD';
-    reported.textContent = data.reportedAt
-      ? `${timeLabel}: ${format.format(new Date(data.reportedAt))} UK time`
-      : timeLabel + ': unavailable';
-    reported.title = 'Time the reading was recorded in the car, including readings uploaded later';
-    show('vehicle-name', data.displayName || 'CUPRA Born');
-    show('range', miles(data.rangeKm));
-    show('odometer', miles(data.odometerKm));
-    show('charging', data.charging?.replaceAll('_', ' ') ?? '—');
-    show('plugged', data.plugged == null ? '—' : data.plugged ? 'Connected' : 'Disconnected');
-    show('target', Number.isFinite(data.chargeTarget) ? data.chargeTarget + '%' : '—');
-    show('power', Number.isFinite(data.chargerPowerKw) ? number.format(data.chargerPowerKw) + ' kW' : '—');
-    show('remaining', Number.isFinite(data.chargeRemainingSeconds) ? Math.ceil(data.chargeRemainingSeconds / 60) + ' min' : '—');
-    status.textContent = data.stale ? 'Could not refresh. Showing the last available reading.' : '';
-  } catch {
-    openObdRefreshFailed = true;
-    updateOpenObdFreshness();
-    show('vehicle-freshness', 'Refresh failed. Previously displayed vehicle status may be out of date.');
-    status.textContent = 'Could not refresh the battery reading. Try again in a minute.';
-  } finally {
-    button.disabled = false;
-  }
+ $('refresh').disabled=true;show('status','Checking readings…');
+ try {
+  const response=await fetch('api/battery',{cache:'no-store'});
+  if (!response.ok||response.redirected) throw Error();
+  const data=await response.json();refreshFailed=Boolean(data.stale);render(data);
+  show('status',data.stale?'Home Assistant could not be refreshed. Previously received readings remain displayed.':'');
+ } catch {
+  refreshFailed=true;freshness();show('status','Could not refresh readings. Try again in a minute.');
+ } finally {$('refresh').disabled=false;}
 }
-setInterval(updateOpenObdFreshness, 15000);
-button.addEventListener('click', refresh);
+$('refresh').addEventListener('click',refresh);
+setInterval(freshness,15000);
+setInterval(()=>{if(!document.hidden&&!$('refresh').disabled)refresh();},60000);
 refresh();
-setInterval(() => { if (!document.hidden && !button.disabled) refresh(); }, 60000);
 </script>
 </html>

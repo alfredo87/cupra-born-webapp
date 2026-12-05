@@ -1,0 +1,162 @@
+# Additional sensors only. Keep your existing openobd_sensors.yaml.
+# Replace all three webhook_id placeholders with your existing webhook ID.
+- triggers:
+  - trigger: webhook
+    webhook_id: REPLACE_WITH_YOUR_EXISTING_WEBHOOK_ID
+    allowed_methods:
+    - POST
+    - PUT
+    local_only: true
+  variables:
+    point: |-
+      {%- set p = trigger.json | default({}, true) -%}
+      {%- set ns = namespace(value=none, time=0) -%}
+      {%- if p.get('type') == 'trip' -%}
+        {%- for point in p.get('samples', []) -%}
+          {%- set t = point.get('t', 0) | float(0) -%}
+          {%- if point.get('pid_key') == 'auto-vag-odometer-17FC0076295A' and is_number(point.get('value')) and t > 0 and t >= ns.time -%}
+            {%- set ns.value = point.get('value') | float -%}
+            {%- set ns.time = t -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- else -%}
+        {%- set messages = p.get('items', []) if p.get('type') == 'live_batch' else [p] if p.get('type') == 'live' else [] -%}
+        {%- for message in messages -%}
+          {%- set point = message.get('readings', {}).get('auto-vag-odometer-17FC0076295A', {}) -%}
+          {%- set t = as_timestamp(message.get('timestamp'), 0) -%}
+          {%- if is_number(point.get('value')) and point.get('unit') in ['km', 'mi'] and t > 0 and t >= ns.time -%}
+            {%- set ns.value = (point.get('value') | float) * (1.609344 if point.get('unit') == 'mi' else 1) -%}
+            {%- set ns.time = t -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+      {{- {'value': ns.value, 'time': ns.time} -}}
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.json.get(''source'') == ''openobd'' and trigger.json.get(''vehicle'', {}).get(''name'')
+      in [''Cupra Born'', ''Cupra 2022''] }}'
+  - condition: template
+    value_template: '{{ is_number(point.get(''value'')) and 0 <= point.get(''value'') <= 10000000 and point.get(''time'',
+      0) > 0 and point.get(''time'', 0) <= as_timestamp(now()) + 60 and point.get(''time'', 0) >= as_timestamp(state_attr(''sensor.born_openobd_odometer'',
+      ''measured_at''), 0) }}'
+  sensor:
+  - name: Born OpenOBD Odometer
+    default_entity_id: sensor.born_openobd_odometer
+    unique_id: born_openobd_odometer
+    unit_of_measurement: km
+    device_class: distance
+    state_class: total_increasing
+    state: '{{ point.get(''value'') }}'
+    attributes:
+      source: OpenOBD via iPhone and Vgate
+      measured_at: '{{ as_datetime(point.get(''time'')).isoformat() }}'
+- triggers:
+  - trigger: webhook
+    webhook_id: REPLACE_WITH_YOUR_EXISTING_WEBHOOK_ID
+    allowed_methods:
+    - POST
+    - PUT
+    local_only: true
+  variables:
+    point: |-
+      {%- set p = trigger.json | default({}, true) -%}
+      {%- set ns = namespace(value=none, time=0) -%}
+      {%- if p.get('type') == 'trip' -%}
+        {%- for point in p.get('samples', []) -%}
+          {%- set t = point.get('t', 0) | float(0) -%}
+          {%- if point.get('pid_key') == 'controlVoltage' and is_number(point.get('value')) and t > 0 and t >= ns.time -%}
+            {%- set ns.value = point.get('value') | float -%}
+            {%- set ns.time = t -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- else -%}
+        {%- set messages = p.get('items', []) if p.get('type') == 'live_batch' else [p] if p.get('type') == 'live' else [] -%}
+        {%- for message in messages -%}
+          {%- set point = message.get('readings', {}).get('controlVoltage', {}) -%}
+          {%- set t = as_timestamp(message.get('timestamp'), 0) -%}
+          {%- if is_number(point.get('value')) and point.get('unit') in ['V'] and t > 0 and t >= ns.time -%}
+            {%- set ns.value = (point.get('value') | float) * (1.609344 if point.get('unit') == 'mi' else 1) -%}
+            {%- set ns.time = t -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+      {{- {'value': ns.value, 'time': ns.time} -}}
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.json.get(''source'') == ''openobd'' and trigger.json.get(''vehicle'', {}).get(''name'')
+      in [''Cupra Born'', ''Cupra 2022''] }}'
+  - condition: template
+    value_template: '{{ is_number(point.get(''value'')) and 0 <= point.get(''value'') <= 30 and point.get(''time'',
+      0) > 0 and point.get(''time'', 0) <= as_timestamp(now()) + 60 and point.get(''time'', 0) >= as_timestamp(state_attr(''sensor.born_openobd_auxiliary_voltage'',
+      ''measured_at''), 0) }}'
+  sensor:
+  - name: Born OpenOBD Auxiliary Voltage
+    default_entity_id: sensor.born_openobd_auxiliary_voltage
+    unique_id: born_openobd_auxiliary_voltage
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    state: '{{ point.get(''value'') }}'
+    attributes:
+      source: OpenOBD via iPhone and Vgate
+      measured_at: '{{ as_datetime(point.get(''time'')).isoformat() }}'
+- triggers:
+  - trigger: webhook
+    webhook_id: REPLACE_WITH_YOUR_EXISTING_WEBHOOK_ID
+    allowed_methods:
+    - POST
+    - PUT
+    local_only: true
+  variables:
+    journey: |-
+      {%- set p = trigger.json | default({}, true) -%}
+      {%- set start = as_timestamp(p.get('started_at'), 0) -%}
+      {%- set end = as_timestamp(p.get('ended_at'), 0) -%}
+      {%- set ns = namespace(points=[]) -%}
+      {%- if p.get('type') == 'trip' -%}
+        {%- for point in p.get('samples', []) -%}
+          {%- set t = point.get('t', 0) | float(0) -%}
+          {%- set v = point.get('value') -%}
+          {%- if point.get('pid_key') == 'auto-vag-hvSoc-17FC007B028C' and is_number(v) and 0 <= (v | float) <= 100 and start <= t <= end -%}
+            {%- set ns.points = ns.points + [[t, v | float]] -%}
+          {%- endif -%}
+        {%- endfor -%}
+      {%- endif -%}
+      {%- set points = ns.points | sort(attribute='0') -%}
+      {%- set compact = namespace(points=[]) -%}
+      {%- if points | length > 60 -%}
+        {%- for i in range(60) -%}
+          {%- set index = (i * ((points | length) - 1) / 59) | round(0) | int -%}
+          {%- set compact.points = compact.points + [points[index]] -%}
+        {%- endfor -%}
+      {%- else -%}
+        {%- set compact.points = points -%}
+      {%- endif -%}
+      {{- {
+        'started_at': p.get('started_at'), 'ended_at': p.get('ended_at'),
+        'distance_km': p.get('distance_km'), 'duration_s': p.get('duration_s'),
+        'avg_speed_kmh': p.get('avg_speed_kmh'), 'max_speed_kmh': p.get('max_speed_kmh'),
+        'charge_series': compact.points
+      } -}}
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.json.get(''source'') == ''openobd'' and trigger.json.get(''type'') == ''trip'' and
+      trigger.json.get(''vehicle'', {}).get(''name'') in [''Cupra Born'', ''Cupra 2022''] }}'
+  - condition: template
+    value_template: '{{ journey.get(''distance_km'') | float(0) > 0 and journey.get(''duration_s'') | float(0) >
+      0 and as_timestamp(journey.get(''started_at''), 0) > 0 and as_timestamp(journey.get(''ended_at''), 0) >= as_timestamp(journey.get(''started_at''),
+      0) and as_timestamp(journey.get(''ended_at''), 0) <= as_timestamp(now()) + 60 and as_timestamp(journey.get(''ended_at''),
+      0) >= as_timestamp(states(''sensor.born_openobd_latest_trip''), 0) }}'
+  sensor:
+  - name: Born OpenOBD Latest Trip
+    default_entity_id: sensor.born_openobd_latest_trip
+    unique_id: born_openobd_latest_trip
+    device_class: timestamp
+    state: '{{ journey.get(''ended_at'') }}'
+    attributes:
+      started_at: '{{ journey.get(''started_at'') }}'
+      distance_km: '{{ journey.get(''distance_km'') }}'
+      duration_s: '{{ journey.get(''duration_s'') }}'
+      avg_speed_kmh: '{{ journey.get(''avg_speed_kmh'') }}'
+      max_speed_kmh: '{{ journey.get(''max_speed_kmh'') }}'
+      charge_series: '{{ journey.get(''charge_series'') }}'

@@ -2,7 +2,6 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const nonnegative = (value) => Number.isFinite(value) && value >= 0 ? value : null;
 const vehiclePhoto = readFileSync(new URL('./public/cupra-born.webp', import.meta.url));
 const page = readFileSync(new URL('./public/index.html', import.meta.url));
 
@@ -31,65 +30,27 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       headers: { Authorization: authorization },
     }, origin);
 
-    const obdResultsPromise = Promise.allSettled([
+    const obdResults = await Promise.allSettled([
       'sensor.born_openobd_charge',
       'sensor.born_openobd_battery_temperature',
       'sensor.born_openobd_hv_voltage',
       'sensor.born_openobd_measured_at',
       'binary_sensor.born_openobd_reading_recent',
+      'sensor.born_openobd_odometer',
+      'sensor.born_openobd_auxiliary_voltage',
+      'sensor.born_openobd_latest_trip',
     ].map(readEntity));
-    const [vwRange, vwOdometer, vwCharging, vwCable, vwPower, vwTarget, ...vehicleResults] = await Promise.allSettled([
-      readEntity('sensor.garage_cupra_024092_electric_range'),
-      readEntity('sensor.garage_cupra_024092_odometer'),
-      readEntity('sensor.garage_cupra_024092_charging_status'),
-      readEntity('binary_sensor.garage_cupra_024092_charging_cable_connected'),
-      readEntity('sensor.garage_cupra_024092_charging_power'),
-      readEntity('sensor.garage_cupra_024092_charge_target'),
-      ...[
-        'binary_sensor.garage_cupra_024092_doors_locked',
-        'binary_sensor.garage_cupra_024092_doors_open',
-        'binary_sensor.garage_cupra_024092_windows_open',
-        'binary_sensor.garage_cupra_024092_hood_open',
-        'binary_sensor.garage_cupra_024092_trunk_open',
-        'binary_sensor.garage_cupra_024092_parking_light',
-        'binary_sensor.garage_cupra_024092_parking_light_left',
-        'binary_sensor.garage_cupra_024092_parking_light_right',
-        'sensor.garage_cupra_024092_vehicle_last_reported',
-        'sensor.garage_cupra_024092_last_snapshot_received',
-        'binary_sensor.garage_cupra_024092_data_stale',
-      ].map(readEntity),
-    ]);
-
-    function readingIn(result, factors) {
-      const state = result?.value?.state;
-      const value = typeof state === 'string' && state.trim() ? nonnegative(Number(state)) : null;
-      const factor = factors.get(result?.value?.attributes?.unit_of_measurement);
-      return value !== null && factor !== undefined ? value * factor : null;
-    }
-
     function textState(result) {
       const state = result?.value?.state;
       const text = typeof state === 'string' ? state.trim() : '';
       return text && !['unknown', 'unavailable', 'none', 'null'].includes(text.toLowerCase()) ? text : null;
     }
 
-    const keys = ['doorsLocked', 'doorsOpen', 'windowsOpen', 'bonnetOpen', 'bootOpen',
-      'parkingLights', 'parkingLightLeft', 'parkingLightRight'];
-    const vehicleStatus = Object.fromEntries(keys.map((key, index) => {
-      const state = textState(vehicleResults[index]);
-      return [key, state === 'on' ? true : state === 'off' ? false : null];
-    }));
     const validTime = (result) => {
       const value = textState(result);
       const time = value ? new Date(value) : null;
       return time && Number.isFinite(time.getTime()) ? time.toISOString() : null;
     };
-    vehicleStatus.reportedAt = validTime(vehicleResults[8]);
-    vehicleStatus.receivedAt = validTime(vehicleResults[9]);
-    const staleState = textState(vehicleResults[10]);
-    vehicleStatus.stale = staleState === 'on' ? true : staleState === 'off' ? false : null;
-
-    const obdResults = await obdResultsPromise;
     const measuredAt = validTime(obdResults[3]);
     const measurementTime = measuredAt ? Date.parse(measuredAt) : NaN;
     const age = now() - measurementTime;
@@ -112,18 +73,56 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
         textState(obdResults[4]) !== 'off',
     };
 
-    const cableStates = [textState(vwCable)].map(state => state?.toLowerCase());
-    const cableConnected = ['on', 'true', 'yes', 'connected', 'plugged'];
-    const cableDisconnected = ['off', 'false', 'no', 'disconnected', 'unplugged'];
-    const cableState = cableStates.find(state => cableConnected.includes(state) || cableDisconnected.includes(state));
-    const plugged = cableConnected.includes(cableState) ? true : cableDisconnected.includes(cableState) ? false : null;
-    const distanceUnits = new Map([['km', 1], ['mi', 1.609344]]);
-    const percent = new Map([['%', 1]]);
-    const powerUnits = new Map([['kW', 1], ['W', 0.001]]);
+    const optionalNumber = (value, minimum, maximum) => {
+      if (typeof value !== 'number' && typeof value !== 'string') return null;
+      if (typeof value === 'string' && !value.trim()) return null;
+      const n = Number(value);
+      return Number.isFinite(n) && n >= minimum && n <= maximum ? n : null;
+    };
+    const recordedField = (index, unit, minimum, maximum) => {
+      const entity = obdResults[index]?.value;
+      const time = Date.parse(entity?.attributes?.measured_at ?? '');
+      const value = entity?.attributes?.unit_of_measurement === unit
+        ? optionalNumber(textState(obdResults[index]), minimum, maximum) : null;
+      return value !== null && Number.isFinite(time) && time <= now() + 60000
+        ? { value, measuredAt: new Date(time).toISOString() } : null;
+    };
+    const tripEntity = obdResults[7]?.value;
+    const tripEnd = validTime(obdResults[7]);
+    const attrs = tripEntity?.attributes ?? {};
+    const start = Date.parse(attrs.started_at ?? '');
+    const end = tripEnd ? Date.parse(tripEnd) : NaN;
+    const distanceKm = optionalNumber(attrs.distance_km, 0.001, 100000);
+    const durationSeconds = optionalNumber(attrs.duration_s, 1, 604800);
+    let latestTrip = null;
+    if (distanceKm !== null && durationSeconds !== null && Number.isFinite(start) &&
+        Number.isFinite(end) && start <= end && end <= now() + 60000) {
+      const series = (Array.isArray(attrs.charge_series) ? attrs.charge_series : [])
+        .filter(p => Array.isArray(p) && p.length === 2 &&
+          typeof p[0] === 'number' && p[0] >= start / 1000 && p[0] <= end / 1000 &&
+          typeof p[1] === 'number' && Number.isFinite(p[1]) && p[1] >= 0 && p[1] <= 100)
+        .sort((a, b) => a[0] - b[0]);
+      const compact = series.length <= 60 ? series : Array.from({ length: 60 },
+        (_, i) => series[Math.round(i * (series.length - 1) / 59)]);
+      latestTrip = {
+        startedAt: new Date(start).toISOString(), endedAt: tripEnd,
+        distanceKm, durationSeconds,
+        averageSpeedKmh: optionalNumber(attrs.avg_speed_kmh, 0, 400),
+        maximumSpeedKmh: optionalNumber(attrs.max_speed_kmh, 0, 400),
+        chargeUsedPercentagePoints: series.length >= 2
+          ? Math.round((series[0][1] - series.at(-1)[1]) * 1000) / 1000 : null,
+        chargeSeries: compact,
+      };
+    }
+    const dashboard = {
+      odometer: recordedField(5, 'km', 0, 10000000),
+      auxiliaryVoltage: recordedField(6, 'V', 0, 30),
+      latestTrip,
+    };
+
     const battery = openObd.charge;
-    const vwChargeTarget = readingIn(vwTarget, percent);
     if (battery === null && ![openObd.charge, openObd.batteryTemperatureC, openObd.hvVoltage].some(Number.isFinite)) {
-      throw new Error('Home Assistant battery sensor unavailable');
+      throw new Error('Home Assistant OpenOBD sensors unavailable');
     }
     const updated = new Date(obdResults[0]?.value?.last_updated ?? '');
     return {
@@ -132,15 +131,8 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       batteryProvider: battery === null ? null : 'openobd',
       batteryRecent: battery !== null && openObd.recent,
       openObd,
-      vehicleStatus,
-      chargeTarget: vwChargeTarget !== null && vwChargeTarget <= 100 ? vwChargeTarget : null,
-      rangeKm: readingIn(vwRange, distanceUnits),
-      odometerKm: readingIn(vwOdometer, distanceUnits),
+      dashboard,
       displayName: 'Born',
-      charging: textState(vwCharging)?.toLowerCase() ?? null,
-      plugged,
-      chargerPowerKw: readingIn(vwPower, powerUnits),
-      chargeRemainingSeconds: null,
       reportedAt: battery === null ? null : measuredAt,
       updatedAt: Number.isFinite(updated.getTime()) ? updated.toISOString() : null,
       stale: false,

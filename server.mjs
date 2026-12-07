@@ -39,6 +39,9 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       'sensor.born_openobd_odometer',
       'sensor.born_openobd_auxiliary_voltage',
       'sensor.born_openobd_latest_trip',
+      'sensor.born_openobd_charger_hv_current',
+      'sensor.born_openobd_charging_voltage',
+      'sensor.born_openobd_battery_dc_current',
     ].map(readEntity));
     function textState(result) {
       const state = result?.value?.state;
@@ -120,6 +123,21 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       latestTrip,
     };
 
+    const chargerHvCurrent = recordedField(8, 'A', 0, 1000);
+    const chargingVoltage = recordedField(9, 'V', 0, 1000);
+    const batteryDcCurrent = recordedField(10, 'A', -2000, 2000);
+    const synchronized = chargerHvCurrent && chargingVoltage &&
+      Math.abs(Date.parse(chargerHvCurrent.measuredAt) - Date.parse(chargingVoltage.measuredAt)) <= 5000;
+    const charging = {
+      experimental: true,
+      chargerHvCurrent, chargingVoltage, batteryDcCurrent,
+      chargerDcPower: synchronized ? {
+        value: chargerHvCurrent.value * chargingVoltage.value / 1000,
+        measuredAt: new Date(Math.max(Date.parse(chargerHvCurrent.measuredAt),
+          Date.parse(chargingVoltage.measuredAt))).toISOString(),
+      } : null,
+    };
+
     const battery = openObd.charge;
     if (battery === null && ![openObd.charge, openObd.batteryTemperatureC, openObd.hvVoltage].some(Number.isFinite)) {
       throw new Error('Home Assistant OpenOBD sensors unavailable');
@@ -132,6 +150,7 @@ export function createDashboard({ haUrl, haToken, request = fetch, now = Date.no
       batteryRecent: battery !== null && openObd.recent,
       openObd,
       dashboard,
+      charging,
       displayName: 'Born',
       reportedAt: battery === null ? null : measuredAt,
       updatedAt: Number.isFinite(updated.getTime()) ? updated.toISOString() : null,

@@ -8,6 +8,7 @@
 :root{color-scheme:dark;font:16px Inter,ui-sans-serif,system-ui,sans-serif;background:#0b0f14;color:#f8fafc}
 *{box-sizing:border-box}body{margin:0;padding:clamp(1rem,4vw,3rem);background:radial-gradient(circle at top left,#172554,transparent 45%),#0b0f14;min-height:100vh}main{max-width:68rem;margin:1rem auto 3rem}header{display:flex;align-items:center;justify-content:space-between;gap:1rem}h1{font-size:clamp(2rem,5vw,3.25rem);margin:0}h2{font-size:1.1rem;margin:0}p{color:#cbd5e1;line-height:1.5}header p{margin:.4rem 0}.eyebrow{color:#5eead4;text-transform:uppercase;font-size:.73rem;letter-spacing:.16em;font-weight:700}.hero,.tile,.journey{background:linear-gradient(135deg,#172554,#1e293b);border:1px solid #334155;border-radius:26px;box-shadow:0 12px 32px #0003}.hero{margin:1.5rem 0;display:grid;grid-template-columns:1.1fr 1fr;align-items:center;overflow:hidden}.car{padding:1.5rem}.vehicle-photo{display:block;width:100%;height:auto;filter:drop-shadow(0 15px 15px #0006)}.car p{font-size:.9rem;margin:0}.battery{padding:2rem 1.5rem;text-align:center}.battery-dial{--charge-angle:0deg;width:min(100%,15rem);aspect-ratio:1;margin:0 auto 1rem;padding:10px;border-radius:50%;background:conic-gradient(#5eead4 var(--charge-angle),#123d46 var(--charge-angle));box-shadow:0 0 28px #2dd4bf33}.battery-face{display:grid;place-content:center;height:100%;border-radius:50%;background:radial-gradient(circle at 32% 26%,#0f766e,#164e63 62%,#0f172a)}.battery-face h2{font-size:.95rem}.battery-face output{font-size:clamp(2.5rem,7vw,3.75rem);font-weight:750}.battery p{font-size:.85rem;margin:.5rem 0}.badge{display:inline-block;border:1px solid #475569;border-radius:99px;padding:.35rem .8rem;font-size:.78rem;color:#cbd5e1}.badge[data-tone="recent"]{color:#99f6e4;border-color:#0f766e;background:#134e4a66}.badge[data-tone="old"]{color:#fde68a;border-color:#854d0e;background:#713f1222}.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin-bottom:1.5rem}.tile{padding:1.25rem;min-width:0}.tile h2{color:#cbd5e1;font-size:.85rem;font-weight:500}.tile-value{display:block;font-size:clamp(1.6rem,3vw,2.2rem);font-weight:700;letter-spacing:-.04em;color:#7dd3fc;margin:.65rem 0}.tile:nth-child(2) .tile-value{color:#5eead4}.tile small{color:#94a3b8;font-size:.73rem;line-height:1.5;display:block}.journey{padding:clamp(1.25rem,3vw,2rem)}.section-heading{display:flex;justify-content:space-between;gap:1rem;align-items:center}.section-heading p{font-size:.8rem;margin:.3rem 0}.trip-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1.5rem 0}.trip-metric{border-left:2px solid #0f766e;padding-left:.8rem}.trip-metric span{display:block;color:#94a3b8;font-size:.8rem}.trip-metric strong{display:block;font-size:1.45rem;margin-top:.4rem}.chart-wrap{margin-top:1.7rem;background:#0f172a77;border-radius:16px;padding:1rem}.chart-heading{display:flex;justify-content:space-between;align-items:center;gap:1rem;color:#cbd5e1;font-size:.85rem}.chart-heading span{color:#5eead4}svg{display:block;width:100%;height:auto;margin-top:.5rem}.chart-times{display:flex;justify-content:space-between;color:#94a3b8;font-size:.75rem}.empty{padding:1rem 0;color:#94a3b8;font-size:.9rem}.footnote{font-size:.78rem;color:#94a3b8}button{font:inherit;font-size:.85rem;padding:.7rem 1rem;border-radius:12px;border:1px solid #475569;background:#0f172a;color:#f8fafc;cursor:pointer;white-space:nowrap}button:hover:enabled{background:#0369a1;border-color:#7dd3fc}button:focus-visible{outline:2px solid white;outline-offset:3px}button:disabled{opacity:.5}#status{font-size:.85rem}footer{text-align:center;color:#94a3b8;font-size:.8rem;margin-top:1.5rem}[hidden]{display:none!important}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.car{padding:1rem 1.5rem 0}.car .eyebrow{display:none}.battery{padding:1rem 1.5rem 1.5rem}.vehicle-photo{max-width:28rem;margin:auto}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.trip-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}header{align-items:flex-start}header button{margin-top:.5rem}.tile{padding:1rem}.tile-value{font-size:1.8rem}.section-heading{align-items:flex-start;flex-direction:column;gap:.4rem}}
+.charging-panel{margin-bottom:1.5rem}.charging-panel .tiles{margin:1.25rem 0 0}.charging-panel .tile{background:#0f172a66;box-shadow:none;border-radius:16px}.charging-panel .badge{white-space:normal}
 </style>
 <main>
 <header><div><span class="eyebrow">Your electric journey</span><h1>CUPRA <span id="vehicle-name">Born</span></h1><p>2022 V3 · 150 kW · 58 kWh</p></div><button id="refresh" type="button">Refresh readings</button></header>
@@ -22,6 +23,16 @@
  <section class="tile" aria-labelledby="odo-label"><h2 id="odo-label">Total mileage</h2><output class="tile-value" id="odometer">—</output><small id="odometer-time">Awaiting an OpenOBD reading</small></section>
  <section class="tile" aria-labelledby="aux-label"><h2 id="aux-label">12 V system</h2><output class="tile-value" id="aux-voltage">—</output><small id="aux-time">Control-module voltage · no reading yet</small></section>
 </div>
+<section class="journey charging-panel" aria-labelledby="charging-label">
+ <div class="section-heading"><div><span class="eyebrow">Experimental readings</span><h2 id="charging-label">Charging measurements</h2></div><span class="badge" id="charging-freshness" role="status">Waiting for measurements</span></div>
+ <div class="tiles">
+  <section class="tile" aria-labelledby="charger-current-label"><h2 id="charger-current-label">Charger HV current</h2><output class="tile-value" id="charger-current">—</output><small id="charger-current-time">No reading yet</small></section>
+  <section class="tile" aria-labelledby="charging-voltage-label"><h2 id="charging-voltage-label">Charging voltage</h2><output class="tile-value" id="charging-voltage">—</output><small id="charging-voltage-time">No reading yet</small></section>
+  <section class="tile" aria-labelledby="battery-current-label"><h2 id="battery-current-label">Battery DC current</h2><output class="tile-value" id="battery-current">—</output><small id="battery-current-time">Sign convention unverified</small></section>
+  <section class="tile" aria-labelledby="charger-power-label"><h2 id="charger-power-label">Calculated charger DC power</h2><output class="tile-value" id="charger-power">—</output><small id="charger-power-time">Needs voltage and current within 5 seconds</small></section>
+ </div>
+ <p class="footnote">Experimental OpenOBD values, awaiting validation on your Born. DC power is calculated from charger current × charging voltage; it is not wall-socket power. These are recorded observations, not confirmation the car is charging now.</p>
+</section>
 <section class="journey" aria-labelledby="journey-label">
  <div class="section-heading"><div><span class="eyebrow">On the road</span><h2 id="journey-label">Latest journey</h2></div><p id="trip-date"></p></div>
  <p id="trip-empty" class="empty">No journey received yet. Enable Trip summaries in OpenOBD and send a recorded trip after adding the dashboard sensors to Home Assistant.</p>
@@ -55,6 +66,25 @@ function freshness() {
   else {label='Last recorded · no recent update';tone='old';}
  }
  show('freshness',label);$('freshness').dataset.tone=tone;
+}
+function chargingFreshness() {
+ const data=latest?.charging??{};
+ const fields=[data.chargerHvCurrent,data.chargingVoltage,data.batteryDcCurrent].filter(f=>Number.isFinite(f?.value)&&Number.isFinite(Date.parse(f.measuredAt)));
+ let label='No charging measurements received',tone='';
+ if(refreshFailed){label='Refresh failed · readings may be old';tone='old';}
+ else if(fields.length){
+  const age=Date.now()-Math.max(...fields.map(f=>Date.parse(f.measuredAt)));
+  if(age>=0&&age<60000){label='Measurements received within the last minute';tone='recent';}
+  else {label='Historical measurements · not live charging status';tone='old';}
+ }
+ show('charging-freshness',label);$('charging-freshness').dataset.tone=tone;
+}
+function renderCharging(data={}) {
+ for(const [id,key,unit] of [['charger-current','chargerHvCurrent',' A'],['charging-voltage','chargingVoltage',' V'],['battery-current','batteryDcCurrent',' A'],['charger-power','chargerDcPower',' kW']]){
+  const field=data?.[key];show(id,value(field?.value,unit));
+  show(id+'-time',field?date(field.measuredAt):key==='chargerDcPower'?'Needs voltage and current within 5 seconds':key==='batteryDcCurrent'?'No reading · sign convention unverified':'No reading yet');
+ }
+ chargingFreshness();
 }
 function renderChart(trip) {
  const points = (Array.isArray(trip.chargeSeries) ? trip.chargeSeries : []).filter(p => Array.isArray(p) && p.length===2 && Number.isFinite(p[0]) && Number.isFinite(p[1])).sort((a,b)=>a[0]-b[0]);
@@ -99,6 +129,7 @@ function render(data) {
   renderChart(trip);
  }
  freshness();
+ renderCharging(data.charging);
 }
 async function refresh() {
  $('refresh').disabled=true;show('status','Checking readings…');
@@ -108,11 +139,11 @@ async function refresh() {
   const data=await response.json();refreshFailed=Boolean(data.stale);render(data);
   show('status',data.stale?'Home Assistant could not be refreshed. Previously received readings remain displayed.':'');
  } catch {
-  refreshFailed=true;freshness();show('status','Could not refresh readings. Try again in a minute.');
+  refreshFailed=true;freshness();chargingFreshness();show('status','Could not refresh readings. Try again in a minute.');
  } finally {$('refresh').disabled=false;}
 }
 $('refresh').addEventListener('click',refresh);
-setInterval(freshness,15000);
+setInterval(()=>{freshness();chargingFreshness();},15000);
 setInterval(()=>{if(!document.hidden&&!$('refresh').disabled)refresh();},60000);
 refresh();
 </script>

@@ -34,8 +34,8 @@ test('OpenOBD readings and trip are served without VW entities; stale cache surv
   assert.equal(data.battery,41.496);assert.equal(data.openObd.batteryTemperatureC,8);assert.equal(data.openObd.hvVoltage,393.5);
   assert.equal(data.dashboard.odometer.value,30310);assert.equal(data.dashboard.auxiliaryVoltage.value,14.5);
   assert.equal(data.dashboard.latestTrip.chargeUsedPercentagePoints,1.504);assert.equal(data.dashboard.latestTrip.chargeSeries.length,3);
-  assert.equal(data.reportedAt,'2026-12-05T11:52:27.000Z');assert.equal(calls.length,8);
-  for(const key of ['vehicleStatus','rangeKm','charging','plugged'])assert(!(key in data));
+  assert.equal(data.reportedAt,'2026-12-05T11:52:27.000Z');assert.equal(calls.length,11);
+  for(const key of ['vehicleStatus','rangeKm','plugged'])assert(!(key in data));
   disconnect();r=await fetch(origin+'/api/battery');data=await r.json();assert.equal(data.stale,true);assert.equal(data.battery,41.496);
  });
 });
@@ -65,4 +65,25 @@ test('frontend renders cards, journey, graph, empty state and charge gain correc
  data.dashboard.latestTrip.chargeUsedPercentagePoints=-1.2;data.dashboard.latestTrip.chargeSeries=[[end-600,100],[end,100]];vm.runInNewContext('render(latest)',context);assert.equal(nodes.get('charge-change-label').textContent,'Charge gained');assert(!nodes.get('chart-line').attributes.points.includes('NaN'));
  data.dashboard={};vm.runInNewContext('render(latest)',context);assert.equal(nodes.get('trip-content').hidden,true);assert.equal(nodes.get('trip-empty').hidden,false);assert.equal(nodes.get('odometer').textContent,'—');
  vm.runInNewContext('refreshFailed=true;freshness()',context);assert.match(nodes.get('freshness').textContent,/Refresh failed/);
+});
+
+test('experimental charging values preserve sign and zero; power requires paired timestamps',async()=>{
+ const f=entities();
+ f['sensor.born_openobd_charger_hv_current']=field(16,'A');
+ f['sensor.born_openobd_charging_voltage']=field(400,'V',new Date(Date.parse(measured)+4000).toISOString());
+ f['sensor.born_openobd_battery_dc_current']=field(-15.2,'A');
+ await run(f,async({origin})=>{const data=await(await fetch(origin+'/api/battery')).json();assert.equal(data.charging.experimental,true);assert.equal(data.charging.chargerHvCurrent.value,16);assert.equal(data.charging.batteryDcCurrent.value,-15.2);assert.equal(data.charging.chargerDcPower.value,6.4);});
+ f['sensor.born_openobd_charging_voltage'].attributes.measured_at=new Date(Date.parse(measured)+6000).toISOString();
+ await run(f,async({origin})=>{const data=await(await fetch(origin+'/api/battery')).json();assert.equal(data.charging.chargerDcPower,null);assert.equal(data.charging.chargingVoltage.value,400);});
+ f['sensor.born_openobd_charging_voltage']=field(400,'V');f['sensor.born_openobd_charger_hv_current']=field(0,'A');
+ await run(f,async({origin})=>{const data=await(await fetch(origin+'/api/battery')).json();assert.equal(data.charging.chargerHvCurrent.value,0);assert.equal(data.charging.chargerDcPower.value,0);});
+ f['sensor.born_openobd_charger_hv_current']=field(-1,'A');f['sensor.born_openobd_charging_voltage']=field(400,'mV');f['sensor.born_openobd_battery_dc_current']=field(999999,'A');
+ await run(f,async({origin})=>{const data=await(await fetch(origin+'/api/battery')).json();assert.equal(data.charging.chargerHvCurrent,null);assert.equal(data.charging.chargingVoltage,null);assert.equal(data.charging.batteryDcCurrent,null);assert.equal(data.charging.chargerDcPower,null);});
+});
+test('charging cards show raw values, recorded times and historical status; missing fields stay empty',async()=>{
+ const data={battery:41.496,openObd:{charge:41.496,measuredAt:measured,recent:false},charging:{experimental:true,chargerHvCurrent:{value:16,measuredAt:measured},chargingVoltage:{value:400,measuredAt:measured},batteryDcCurrent:{value:-15.2,measuredAt:measured},chargerDcPower:{value:6.4,measuredAt:measured}}};
+ const {nodes,context}=browser(data);await new Promise(r=>setTimeout(r,10));
+ assert.equal(nodes.get('charger-current').textContent,'16 A');assert.equal(nodes.get('charging-voltage').textContent,'400 V');assert.equal(nodes.get('battery-current').textContent,'-15.2 A');assert.equal(nodes.get('charger-power').textContent,'6.4 kW');assert.match(nodes.get('charging-freshness').textContent,/Historical/);assert.match(nodes.get('charger-current-time').textContent,/5 Dec 2026/);
+ data.charging={};vm.runInNewContext('render(latest)',context);assert.equal(nodes.get('charger-current').textContent,'—');assert.equal(nodes.get('charger-power').textContent,'—');
+ vm.runInNewContext('refreshFailed=true;chargingFreshness()',context);assert.match(nodes.get('charging-freshness').textContent,/Refresh failed/);
 });

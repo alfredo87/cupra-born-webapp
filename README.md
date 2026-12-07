@@ -67,3 +67,10 @@ publishing and deployment. Existing battery sensors remain unchanged.
 The dashboard uses a responsive blue and teal card layout, with the last
 real journey and up to 60 timestamped charge points. Optional data is hidden
 or shown as awaiting readings until the extra sensors receive an upload.
+
+## Experimental charging readings
+
+See `CHARGING-UPDATE.md` and `config/openobd_charging.yaml` for three optional
+charging sensors and the calculated charger DC power card. Values retain their
+recording times and are experimental until tested on the Born. No live charging
+state or finish time is inferred from old measurements.

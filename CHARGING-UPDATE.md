@@ -48,13 +48,13 @@ Live messages must carry the stated A/V units.
 On Manjaro:
 
 ```bash
-cd /home/fred/Documents/Codex/2026-11-11/new-chat-3/born-github-publish
+cd ~/cupra-born-webapp
 node --test tests/dashboard.test.mjs
 git add server.mjs public/index.html README.md CHARGING-UPDATE.md config/openobd_charging.yaml tests/dashboard.test.mjs
 git commit -m "Add experimental OpenOBD charging measurements"
 git push origin main
-scp -P 1606 server.mjs README.md vanitarium@liquorstane.eu:~/cupra-born-webapp/
-scp -P 1606 public/index.html vanitarium@liquorstane.eu:~/cupra-born-webapp/public/
+scp -P YOUR_SSH_PORT server.mjs README.md YOUR_USER@YOUR_SERVER:~/cupra-born-webapp/
+scp -P YOUR_SSH_PORT public/index.html YOUR_USER@YOUR_SERVER:~/cupra-born-webapp/public/
 ```
 
 On YunoHost:

@@ -1,3 +1,11 @@
 .env
 .env.*
 !.env.example
+*.log
+*.zip
+*.csv
+*.har
+backups/
+node_modules/
+__pycache__/
+.DS_Store

@@ -52,8 +52,8 @@ On Manjaro, from the repository:
 git add server.mjs public/index.html README.md DASHBOARD-UPDATE.md config/openobd_dashboard.yaml
 git commit -m "Add OpenOBD dashboard cards and journey summary"
 git push origin main
-scp -P 1606 server.mjs README.md vanitarium@liquorstane.eu:~/cupra-born-webapp/
-scp -P 1606 public/index.html vanitarium@liquorstane.eu:~/cupra-born-webapp/public/
+scp -P YOUR_SSH_PORT server.mjs README.md YOUR_USER@YOUR_SERVER:~/cupra-born-webapp/
+scp -P YOUR_SSH_PORT public/index.html YOUR_USER@YOUR_SERVER:~/cupra-born-webapp/public/
 ```
 
 On YunoHost:

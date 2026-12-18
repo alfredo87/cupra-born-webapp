@@ -1,0 +1,98 @@
+# Base OpenOBD sensors. Configure this in HA only; never commit your webhook ID.
+- triggers:
+  - trigger: webhook
+    webhook_id: REPLACE_WITH_YOUR_EXISTING_WEBHOOK_ID
+    allowed_methods:
+    - POST
+    - PUT
+    local_only: true
+  variables:
+    payload: '{{ {''source'': trigger.json.get(''source'')} }}'
+    sample: |-
+      {%- set p = trigger.json | default({}, true) -%}
+      {%- if p.get('type') == 'trip' -%}
+        {%- set units = {
+          'auto-vag-hvSoc-17FC007B028C': '%',
+          'auto-vag-hvTemp-17FC007B2A0B': '°C',
+          'auto-oemVag-hvVoltage-17FC007B1E3B': 'V'
+        } -%}
+        {%- set ns = namespace(readings={}, times={}, latest=0) -%}
+        {%- for point in p.get('samples', []) -%}
+          {%- set key = point.get('pid_key') -%}
+          {%- set ts = point.get('t', 0) | float(0) -%}
+          {%- if key in units and ts > 0 and is_number(point.get('value')) and ts >= ns.times.get(key, 0) -%}
+            {%- set ns.readings = dict(ns.readings, **{key: {'value': point.get('value'), 'unit': units[key]}}) -%}
+            {%- set ns.times = dict(ns.times, **{key: ts}) -%}
+            {%- set ns.latest = [ns.latest, ts] | max -%}
+          {%- endif -%}
+        {%- endfor -%}
+        {{- {'vehicle': p.get('vehicle', {}), 'timestamp': as_datetime(ns.latest).isoformat() if ns.latest > 0 else none, 'readings': ns.readings} -}}
+      {%- elif p.get('type') == 'live_batch' -%}
+        {%- set latest = (p.get('items', []) | selectattr('timestamp', 'defined') | sort(attribute='timestamp') | last) | default({}, true) -%}
+        {{- {'vehicle': latest.get('vehicle', p.get('vehicle', {})), 'timestamp': latest.get('timestamp'), 'readings': latest.get('readings', {})} -}}
+      {%- elif p.get('type') == 'live' -%}
+        {{- {'vehicle': p.get('vehicle', {}), 'timestamp': p.get('timestamp'), 'readings': p.get('readings', {})} -}}
+      {%- else -%}
+        {{- {} -}}
+      {%- endif -%}
+    values: '{{ sample.get(''readings'', {}) }}'
+    measured: '{{ sample.get(''timestamp'') }}'
+  conditions:
+  - condition: template
+    value_template: '{{ payload.get(''source'') == ''openobd'' and sample.get(''vehicle'', {}).get(''name'') in
+      [''Cupra 2022'', ''Cupra Born''] and as_timestamp(measured, 0) > 0 and as_timestamp(measured, 0) <= as_timestamp(now())
+      + 60 }}'
+  - condition: template
+    value_template: '{{ as_timestamp(measured, 0) >= as_timestamp(states(''sensor.born_openobd_measured_at''), 0)
+      }}'
+  sensor:
+  - name: Born OpenOBD Charge
+    default_entity_id: sensor.born_openobd_charge
+    unique_id: born_openobd_charge
+    unit_of_measurement: '%'
+    device_class: battery
+    state_class: measurement
+    availability: '{{ is_number(values.get(''auto-vag-hvSoc-17FC007B028C'', {}).get(''value'')) and 0 <= (values.get(''auto-vag-hvSoc-17FC007B028C'',
+      {}).get(''value'') | float(0)) <= 100 and values.get(''auto-vag-hvSoc-17FC007B028C'', {}).get(''unit'') ==
+      ''%'' }}'
+    state: '{{ values.get(''auto-vag-hvSoc-17FC007B028C'', {}).get(''value'') | float(none) }}'
+    attributes:
+      source: OpenOBD via iPhone and Vgate
+      measured_at: '{{ measured }}'
+  - name: Born OpenOBD Battery Temperature
+    default_entity_id: sensor.born_openobd_battery_temperature
+    unique_id: born_openobd_battery_temperature
+    unit_of_measurement: °C
+    device_class: temperature
+    state_class: measurement
+    availability: '{{ is_number(values.get(''auto-vag-hvTemp-17FC007B2A0B'', {}).get(''value'')) and -50 <= (values.get(''auto-vag-hvTemp-17FC007B2A0B'',
+      {}).get(''value'') | float(0)) <= 100 and values.get(''auto-vag-hvTemp-17FC007B2A0B'', {}).get(''unit'') ==
+      ''°C'' }}'
+    state: '{{ values.get(''auto-vag-hvTemp-17FC007B2A0B'', {}).get(''value'') | float(none) }}'
+    attributes:
+      source: OpenOBD via iPhone and Vgate
+      measured_at: '{{ measured }}'
+  - name: Born OpenOBD Hv Voltage
+    default_entity_id: sensor.born_openobd_hv_voltage
+    unique_id: born_openobd_hv_voltage
+    unit_of_measurement: V
+    device_class: voltage
+    state_class: measurement
+    availability: '{{ is_number(values.get(''auto-oemVag-hvVoltage-17FC007B1E3B'', {}).get(''value'')) and 100 <=
+      (values.get(''auto-oemVag-hvVoltage-17FC007B1E3B'', {}).get(''value'') | float(0)) <= 600 and values.get(''auto-oemVag-hvVoltage-17FC007B1E3B'',
+      {}).get(''unit'') == ''V'' }}'
+    state: '{{ values.get(''auto-oemVag-hvVoltage-17FC007B1E3B'', {}).get(''value'') | float(none) }}'
+    attributes:
+      source: OpenOBD via iPhone and Vgate
+      measured_at: '{{ measured }}'
+  - name: Born OpenOBD Measured At
+    default_entity_id: sensor.born_openobd_measured_at
+    unique_id: born_openobd_measured_at
+    device_class: timestamp
+    state: '{{ measured }}'
+- binary_sensor:
+  - name: Born OpenOBD Reading Recent
+    default_entity_id: binary_sensor.born_openobd_reading_recent
+    unique_id: born_openobd_reading_recent
+    state: '{{ 0 <= as_timestamp(now()) - as_timestamp(states(''sensor.born_openobd_measured_at''), 0) < 300 }}'
+    icon: mdi:clock-check-outline

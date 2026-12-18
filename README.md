@@ -131,6 +131,10 @@ They do not establish compatibility with every car or OpenOBD version.
 
 ## Acknowledgements
 
+Developed by Alfredo Vogel with assistance from **OpenAI's ChatGPT and Codex**
+on dashboard design, implementation, Home Assistant configuration, testing and
+troubleshooting. Alfredo carried out the vehicle tests and deployment.
+
 **Thank you to Osman, the developer of OpenOBD**, for making this project
 possible through the app's Home Assistant webhook support and trip-sample
 exports, and for responding directly to real-car feedback. His work adding

@@ -1,5 +1,7 @@
 # CUPRA Born dashboard
 
+![CUPRA Born dashboard showing battery charge, vehicle readings and the latest journey](docs/images/born-dashboard.webp)
+
 A read-only dashboard for a CUPRA Born, built around **Vgate → OpenOBD on
 an iPhone → Home Assistant → a Node.js webapp**. It runs in Docker and can
 be served through YunoHost. The blue and teal interface is designed for
